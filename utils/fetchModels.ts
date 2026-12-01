@@ -39,17 +39,23 @@ async function fetchViaProxy(providerId: string, apiKey: string): Promise<string
   }
 }
 
+// OpenAI's model list (https://developers.openai.com/api/docs/models/all) mixes chat
+// models with image, audio, realtime, transcription, embedding and moderation ones.
+// Keep the chat families: gpt-*, the o-series, and the documented `chat-latest`
+// alias (https://developers.openai.com/api/docs/models/chat-latest), minus the
+// gpt-* names that answer in audio or images.
+const OPENAI_CHAT_MODEL = /^(?:gpt-|o\d|chat-latest$)/;
+const OPENAI_NON_TEXT_MODEL = /^gpt-(?:image|audio|realtime|live|transcribe|tts)(?:-|$)/;
+
 export async function fetchOpenAIModels(apiKey: string): Promise<string[]> {
   try {
     const models = await fetchViaProxy('openai', apiKey);
-    // Keep chat and reasoning models; the live list is shown as it is.
-    return models.filter(id =>
-      id.startsWith('gpt-') ||
-      id.startsWith('o1') ||
-      id.startsWith('o3') ||
-      id.includes('reasoning') ||
-      id.includes('thinking')
+    const chat = models.filter(id =>
+      (OPENAI_CHAT_MODEL.test(id) || id.includes('reasoning') || id.includes('thinking')) &&
+      !OPENAI_NON_TEXT_MODEL.test(id)
     );
+    // A key that lists nothing raceable still gets a picker to choose from.
+    return chat.length ? chat : staticModels('openai');
   } catch (e) {
     return staticModels('openai');
   }

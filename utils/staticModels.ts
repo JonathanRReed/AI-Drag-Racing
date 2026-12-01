@@ -1,13 +1,15 @@
 // Model lists for when a provider's live listing fails, or the provider has no
 // list endpoint. A live listing always wins and is never merged with these.
 // Each list was checked against the vendor's own model docs on 2026-11-30.
-// When one goes stale, cut it down rather than guess.
+// When one goes stale, cut it down rather than guess. Only list models any new
+// account can call: nothing marked enterprise-only, restricted, or existing users only.
 const STATIC_MODELS: Record<string, readonly string[]> = {
   // https://developers.openai.com/api/docs/models.md
   openai: ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'],
   // https://platform.claude.com/docs/en/about-claude/models/overview.md
   anthropic: ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
-  // https://ai.google.dev/gemini-api/docs/models.md.txt
+  // https://ai.google.dev/gemini-api/docs/models.md.txt. gemini-2.5-flash-lite is left
+  // out: "we are limiting access to the 2.5 models to users who have actively used them".
   google: [
     'gemini-4-carbon',
     'gemini-4-neon',
@@ -17,14 +19,15 @@ const STATIC_MODELS: Record<string, readonly string[]> = {
     'gemini-3.6-flash',
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-2.5-flash-lite',
   ],
-  // https://console.groq.com/docs/models.md (production text models)
-  groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+  // https://console.groq.com/docs/models.md (production text models). The two Llama
+  // production models are marked Enterprise with Contact Sales pricing, so not listed.
+  groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
   // https://inference-docs.cerebras.ai/models/overview.md
   cerebras: ['gpt-oss-120b', 'qwen-3.8-27b'],
-  // https://platform.moonshot.ai/docs/pricing/chat
-  moonshot: ['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3', 'kimi-k2.7-code', 'kimi-k2.7-code-highspeed', 'kimi-k2.6'],
+  // https://platform.kimi.ai/docs/models.md. The K2 models are "No longer available to
+  // newly registered users", so not listed.
+  moonshot: ['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3'],
   // https://docs.z.ai/api-reference/llm/chat-completion.md
   zhipu: ['glm-5.3', 'glm-5.3-flash', 'glm-5.3-flashx', 'glm-5.2', 'glm-5.1', 'glm-5', 'glm-4.7', 'glm-4.6'],
   // https://openrouter.ai/api/v1/models

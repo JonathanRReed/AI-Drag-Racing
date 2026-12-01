@@ -9,6 +9,28 @@ import {
 import { redactCredentials } from '../requestSecurity';
 import { finalTokenTotal, approxTokensFromText } from '../tokens';
 import { parseSseJson } from '../sse';
+import { staticModels } from '../staticModels';
+
+// "The `temperature`, `top_p`, and `top_k` sampling parameters are not supported on
+// Claude 4.7 and later models and Claude Mythos Preview ... Setting them to a
+// non-default value returns a 400 error". On those models "a request that includes
+// both `temperature` and `top_p`, even at their defaults" also returns a 400.
+// https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+// https://platform.claude.com/docs/en/build-with-claude/thinking#sampling-parameters
+// Older models still take them under API version 2023-06-01, which this adapter
+// sends: "On older models in API versions before `2026-10-21`, the restriction
+// applies only while thinking is on", and this request never turns thinking on.
+// Only a model ID that parses as a Claude version below 4.7 gets the user's
+// values; Fable, Mythos and any unknown name get neither.
+const CLAUDE_VERSION = /^claude-(?:(?:opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?|(\d+)(?:-(\d{1,2}))?-(?:opus|sonnet|haiku))(?:-\d{8}|-latest)?$/;
+
+function acceptsSamplingFields(model: string): boolean {
+  const match = CLAUDE_VERSION.exec(model);
+  if (!match) return false;
+  const major = Number(match[1] ?? match[3]);
+  const minor = Number(match[2] ?? match[4] ?? 0);
+  return major < 4 || (major === 4 && minor < 7);
+}
 
 const anthropicService: ProviderService = {
   providerId: 'anthropic',
@@ -34,12 +56,7 @@ const anthropicService: ProviderService = {
     } catch (e) {
       console.warn('[Anthropic] Falling back to static model list:', redactCredentials(e, apiKey));
     }
-    // Fallback static list
-    return [
-      'claude-3-opus-20240229',
-      'claude-3-sonnet-20240229',
-      'claude-3-haiku-20240307',
-    ];
+    return staticModels('anthropic');
   },
 
   async *generate(
@@ -67,9 +84,12 @@ const anthropicService: ProviderService = {
         model,
         messages: [{ role: 'user', content: prompt }],
         stream: true,
+        // max_tokens is required on every Messages request.
+        // https://platform.claude.com/docs/en/api/messages
         max_tokens: settings?.maxTokens ?? 4096,
-        temperature: settings?.temperature ?? 0.7,
-        top_p: settings?.topP ?? 1.0,
+        ...(acceptsSamplingFields(model)
+          ? { temperature: settings?.temperature ?? 0.7, top_p: settings?.topP ?? 1.0 }
+          : {}),
       }),
       signal,
     });

@@ -14,6 +14,18 @@ const GEMINI_MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/mode
 // unlikely. The cap keeps a looping page token from holding the route open.
 const GEMINI_MAX_PAGES = 3;
 const GEMINI_TEXT_METHODS = ['generateContent', 'streamGenerateContent'];
+// A page of about 100 models is roughly 100 KB today. 2 MB leaves room for a
+// full 1000-model page without letting a broken upstream fill the worker's memory.
+const GEMINI_MAX_PAGE_BYTES = 2_000_000;
+// Page tokens are opaque but short. A longer one is not worth another request.
+const GEMINI_MAX_PAGE_TOKEN_LENGTH = 1024;
+// The models resource has no output modality field
+// (https://ai.google.dev/api/models#Resource:Model), so models whose generateContent
+// answers in audio, images or video are known by the names Google gives them in
+// https://ai.google.dev/gemini-api/docs/models: *-tts, *-image, *-live, *-native-audio,
+// *-transcribe, *-live-translate, Nano Banana, Gemini Omni, Genie, Imagen, Lyria and Veo.
+// A race lane reads text parts only.
+const GEMINI_NON_TEXT_MODEL = /(?:^|-)(?:tts|image|live|native-audio|transcribe|translate)(?:-|$)|^(?:gemini-nano-banana|gemini-omni|genie|imagen|lyria|veo)(?:-|$)/;
 
 // Gemini answers with { models: [{ name: 'models/x', supportedGenerationMethods }], nextPageToken }.
 // Keep the models a race can call, as bare IDs the completion route accepts.
@@ -28,7 +40,8 @@ function geminiTextModelIds(payload: unknown): string[] {
         if (!methods.some((method) => GEMINI_TEXT_METHODS.includes(method))) continue;
         if (!name.startsWith('models/')) continue;
         try {
-            ids.push(geminiModelPath(name).slice('models/'.length));
+            const id = geminiModelPath(name).slice('models/'.length);
+            if (!GEMINI_NON_TEXT_MODEL.test(id)) ids.push(id);
         } catch {
             // Not a name the completion route would send to Google.
         }
@@ -51,13 +64,16 @@ async function listGeminiModels(apiKey: string, signal: AbortSignal): Promise<st
         if (!response.ok) {
             throw new Error(`Google error: ${response.status}`);
         }
-        const data: unknown = await response.json();
+        const parsed = await readJsonBodyWithLimit(response, GEMINI_MAX_PAGE_BYTES);
+        if (!parsed.ok) throw new Error(`Google model page unreadable: ${parsed.error}`);
+        const data = parsed.value;
         ids.push(...geminiTextModelIds(data));
         const next = data && typeof data === 'object' ? (data as Record<string, unknown>).nextPageToken : undefined;
-        if (typeof next !== 'string' || !next) break;
+        if (typeof next !== 'string' || !next || next.length > GEMINI_MAX_PAGE_TOKEN_LENGTH) break;
         pageToken = next;
     }
-    return ids;
+    // Validate here, so a page of unusable IDs falls back instead of returning [].
+    return sanitizeModelIds(ids);
 }
 
 function jsonResponse(data: ModelResponse, corsHeaders: Record<string, string>, status = 200): Response {
