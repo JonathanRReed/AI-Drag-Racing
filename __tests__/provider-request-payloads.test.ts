@@ -44,7 +44,7 @@ describe('OpenAI sends only fields the model accepts', () => {
     expect((await sentBody('openai', model)).body).toEqual(reasoningDefault(model));
   });
 
-  it.each(['gpt-5.5', 'gpt-5.2-pro', 'o3', 'o4-mini', 'gpt-7-nova', 'chat-latest', 'some-future-model'])('%s, a reasoning or unknown family, gets no sampling fields', async (model) => {
+  it.each(['gpt-5.5', 'gpt-5.2', 'o3', 'o4-mini', 'gpt-7-nova', 'chat-latest', 'some-future-model'])('%s, a reasoning or unknown family, gets no sampling fields', async (model) => {
     expect((await sentBody('openai', model)).body).toEqual(reasoningDefault(model));
   });
 
@@ -73,8 +73,14 @@ describe('Anthropic sends only fields the model accepts', () => {
     expect(headers.get('anthropic-version')).toBe('2023-06-01');
   });
 
-  it.each(['claude-sonnet-4-6', 'claude-sonnet-4-5-20250929', 'claude-opus-4-1-20250805', 'claude-3-5-haiku-20241022', 'claude-3-haiku-20240307'])('%s, an older model, keeps the user sampling values', async (model) => {
+  it.each(['claude-sonnet-4-6', 'claude-sonnet-4-5-20250929', 'claude-haiku-4-5-20251001', 'claude-3-5-haiku-20241022', 'claude-3-haiku-20240307'])('%s, an older model, keeps the user sampling values', async (model) => {
     expect((await sentBody('anthropic', model)).body).toEqual({ model, messages, stream: true, max_tokens: 2048, temperature: 0.7, top_p: 1 });
+  });
+
+  // "On Opus 4.1, you can specify `temperature` or `top_p`, but not both."
+  // https://platform.claude.com/docs/en/release-notes/overview
+  it.each(['claude-opus-4-1-20250805', 'claude-opus-4-1'])('%s gets temperature without top_p', async (model) => {
+    expect((await sentBody('anthropic', model)).body).toEqual({ model, messages, stream: true, max_tokens: 2048, temperature: 0.7 });
   });
 });
 

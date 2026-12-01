@@ -39,21 +39,36 @@ async function fetchViaProxy(providerId: string, apiKey: string): Promise<string
   }
 }
 
-// OpenAI's model list (https://developers.openai.com/api/docs/models/all) mixes chat
-// models with image, audio, realtime, transcription, embedding and moderation ones.
-// Keep the chat families: gpt-*, the o-series, and the documented `chat-latest`
-// alias (https://developers.openai.com/api/docs/models/chat-latest), minus the
-// gpt-* names that answer in audio or images.
-const OPENAI_CHAT_MODEL = /^(?:gpt-|o\d|chat-latest$)/;
-const OPENAI_NON_TEXT_MODEL = /^gpt-(?:image|audio|realtime|live|transcribe|tts)(?:-|$)/;
+// A lane calls Chat Completions with text and reads text back. Each OpenAI model
+// page has an Endpoints table; these families are marked "Not supported" for
+// Chat Completions there, or answer only in audio or images:
+// - Responses API only: `-pro` (gpt-5.5-pro, gpt-5.2-pro, o3-pro), `codex`,
+//   `deep-research`, `computer-use`, `gpt-oss`, gpt-5.6-cyber and the Daybreak aliases.
+//   https://developers.openai.com/api/docs/models/gpt-5.5-pro
+//   https://developers.openai.com/api/docs/models/o3-pro
+//   https://developers.openai.com/api/docs/models/gpt-5.3-codex
+//   https://developers.openai.com/api/docs/models/o3-deep-research
+//   https://developers.openai.com/api/docs/models/computer-use-preview
+//   https://developers.openai.com/api/docs/models/gpt-oss-120b
+//   https://developers.openai.com/api/docs/models/gpt-5.6-cyber
+//   https://developers.openai.com/api/docs/models/gpt-daybreak-red-latest
+// - Realtime, Live, speech, transcription, image, video, embedding, moderation and
+//   legacy Completions models: gpt-realtime-*, gpt-live-*, tts-1, gpt-4o-mini-tts,
+//   gpt-transcribe, whisper-1, gpt-image-*, dall-e-3, sora-2, text-embedding-*,
+//   omni-moderation-latest, davinci-002 and babbage-002.
+//   https://developers.openai.com/api/docs/models/gpt-4o-mini-tts
+//   https://developers.openai.com/api/docs/models/all
+// gpt-audio-* stays: "Input modalities: text, audio", "Output modalities: text,
+// audio", Chat Completions "Supported" (https://developers.openai.com/api/docs/models/gpt-audio-1.5).
+// So does gpt-6-cyber, which supports Chat Completions
+// (https://developers.openai.com/api/docs/models/gpt-6-cyber). Any family not
+// named here is kept: a lane that errors is visible and removable, a hidden model is not.
+const OPENAI_NOT_CHAT_TEXT = /-pro(?:-|$)|codex|deep-research|computer-use|^gpt-oss-|^gpt-5(?:\.\d+)?-cyber|^gpt-daybreak-|realtime|^gpt-live|tts|transcribe|whisper|image|^dall-e|^sora|embedding|moderation|^(?:davinci|babbage)-/;
 
 export async function fetchOpenAIModels(apiKey: string): Promise<string[]> {
   try {
     const models = await fetchViaProxy('openai', apiKey);
-    const chat = models.filter(id =>
-      (OPENAI_CHAT_MODEL.test(id) || id.includes('reasoning') || id.includes('thinking')) &&
-      !OPENAI_NON_TEXT_MODEL.test(id)
-    );
+    const chat = models.filter(id => !OPENAI_NOT_CHAT_TEXT.test(id));
     // A key that lists nothing raceable still gets a picker to choose from.
     return chat.length ? chat : staticModels('openai');
   } catch (e) {

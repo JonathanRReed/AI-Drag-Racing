@@ -62,12 +62,17 @@ describe('a live model listing is shown as it is', () => {
 });
 
 describe('the OpenAI picker filter', () => {
-  it('keeps chat models, including chat-latest, and drops audio, image and embedding models', async () => {
+  it('keeps the models OpenAI documents for Chat Completions with text out, and unknown families', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ data: [
-      'chat-latest', 'gpt-6.2-sol', 'gpt-4.1-mini', 'o3', 'gpt-image-2.6-flare', 'gpt-audio-1.5', 'gpt-realtime-2.1',
-      'gpt-live-1', 'gpt-transcribe', 'gpt-realtime-whisper', 'text-embedding-3-large', 'omni-moderation-latest',
+      'chat-latest', 'gpt-6.2-sol', 'gpt-4.1-mini', 'o3', 'gpt-audio-1.5', 'gpt-6-cyber', 'some-new-family-1',
+      'gpt-image-2.6-flare', 'gpt-realtime-2.1', 'gpt-live-1', 'gpt-transcribe', 'gpt-realtime-whisper',
+      'text-embedding-3-large', 'omni-moderation-latest',
+      // Speech API only, and Responses API only.
+      'gpt-4o-mini-tts', 'gpt-5.5-pro', 'o3-pro', 'gpt-5.5-pro-2026-04-23', 'gpt-5.3-codex', 'o3-deep-research', 'gpt-oss-120b', 'gpt-5.6-cyber',
     ] })));
-    expect(await fetchOpenAIModels('synthetic-key')).toEqual(['chat-latest', 'gpt-6.2-sol', 'gpt-4.1-mini', 'o3']);
+    expect(await fetchOpenAIModels('synthetic-key')).toEqual([
+      'chat-latest', 'gpt-6.2-sol', 'gpt-4.1-mini', 'o3', 'gpt-audio-1.5', 'gpt-6-cyber', 'some-new-family-1',
+    ]);
   });
 
   it('falls back to the static list when nothing in the live list can race', async () => {
@@ -152,6 +157,14 @@ describe('Gemini model listing', () => {
     expect(body.data).not.toContain('gemini-huge');
     expect(body.data.length).toBeGreaterThan(0);
     expect(parse.mock.calls.some(([text]) => typeof text === 'string' && text.length > 2_000_000)).toBe(false);
+  });
+
+  it('aborts the upstream request before falling back from an oversized page', async () => {
+    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{}', { status: 200, headers: { 'content-length': '3000000' } }));
+    vi.stubGlobal('fetch', upstream);
+    const body = await (await list('google')).json();
+    expect(body.data.length).toBeGreaterThan(0);
+    expect(upstream.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
 
   it('stops paging when the page token is implausibly long', async () => {

@@ -129,9 +129,37 @@ describe('provider picker', () => {
       view = mount(<ProviderList apiKeys={{}} dispatch={dispatch} selectedPairs={[]} />);
       expect(restored(dispatch)).toEqual([legacy]);
       expect(JSON.parse(localStorage.getItem('openai_selected_models')!)).toEqual([legacy]);
-      expect(localStorage.getItem('openai_model')).toBe(legacy);
+      expect(localStorage.getItem('openai_model')).toBeNull();
     },
   );
+
+  it('removes a migrated legacy selection, so unchecking it stays unchecked after a reload', () => {
+    localStorage.setItem('openai_model', 'gpt-legacy');
+    const dispatch = vi.fn();
+    view = mount(<ProviderList apiKeys={{}} dispatch={dispatch} selectedPairs={[]} />);
+    expect(restored(dispatch)).toEqual(['gpt-legacy']);
+    expect(localStorage.getItem('openai_model')).toBeNull();
+    view.rerender(<ProviderList apiKeys={{ openai: 'synthetic-key' }} dispatch={dispatch} selectedPairs={[{ providerId: 'openai', modelId: 'gpt-legacy' }]} />);
+    click(modelCheckbox('OpenAI', 'gpt-legacy'));
+    expect(JSON.parse(localStorage.getItem('openai_selected_models')!)).toEqual([]);
+    view.unmount();
+    dispatch.mockClear();
+    view = mount(<ProviderList apiKeys={{}} dispatch={dispatch} selectedPairs={[]} />);
+    expect(restored(dispatch)).toEqual([]);
+  });
+
+  it('keeps a selected model removable when the provider lists no models at all', async () => {
+    localStorage.removeItem('openai_models');
+    vi.mocked(fetchModels).mockResolvedValueOnce([]);
+    const dispatch = vi.fn();
+    view = mount(<ProviderList apiKeys={{ openai: 'synthetic-key' }} dispatch={dispatch} selectedPairs={[{ providerId: 'openai', modelId: 'gpt-kept' }]} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(view.container.querySelector('button[aria-label="Retry model list for OpenAI"]')).not.toBeNull();
+    const kept = modelCheckbox('OpenAI', 'gpt-kept');
+    expect(kept.checked).toBe(true);
+    click(kept);
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'TOGGLE_MODEL_SELECTION', payload: { providerId: 'openai', modelId: 'gpt-kept' } });
+  });
 
   it.each([' padded ', 'bad\u0085model', 'x'.repeat(513)])('drops an invalid legacy selection (%j)', legacy => {
     localStorage.setItem('openai_model', legacy);
@@ -204,6 +232,52 @@ describe('provider picker', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'SET_API_KEY', payload: { providerId: 'openai', apiKey: '' } });
     expect(dispatch).toHaveBeenCalledWith({ type: 'CLEAR_PROVIDER_SELECTIONS', payload: { providerId: 'openai' } });
     expect(localStorage.getItem('openai_models')).toBeNull();
+  });
+
+  it('keeps retry reachable when a refresh fails over a cached list', async () => {
+    view = mount(<ProviderList apiKeys={{ openai: 'synthetic-key' }} dispatch={vi.fn()} selectedPairs={[]} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(listed()).toEqual(['gpt-alpha', 'gpt-beta']);
+    expect(view.container.querySelector('button[aria-label="Retry model list for OpenAI"]')).not.toBeNull();
+  });
+
+  describe('a slow refresh never overwrites a newer one', () => {
+    const deferred = () => {
+      let resolve!: (ids: string[]) => void;
+      const promise = new Promise<string[]>(done => { resolve = done; });
+      return { promise, resolve };
+    };
+    const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    it.each([[['gpt-from-a']], [[]]])('a response for the old key (%j) is dropped after a new key is saved', async (late) => {
+      const first = deferred();
+      vi.mocked(fetchModels).mockReturnValueOnce(first.promise).mockResolvedValueOnce(['gpt-from-b']);
+      view = mount(<ProviderList apiKeys={{ openai: 'key-a' }} dispatch={vi.fn()} selectedPairs={[]} />);
+      click(view.container.querySelector<HTMLButtonElement>('button[aria-label="Edit API key for OpenAI"]')!);
+      const dialog = view.container.querySelector('[role="dialog"]')!;
+      inputValue(dialog.querySelector<HTMLInputElement>('input')!, 'key-b');
+      await act(async () => { click([...dialog.querySelectorAll<HTMLButtonElement>('button')].find(control => control.textContent === 'Save Key')!); });
+      view.rerender(<ProviderList apiKeys={{ openai: 'key-b' }} dispatch={vi.fn()} selectedPairs={[]} />);
+      await settle();
+      expect(fetchModels).toHaveBeenLastCalledWith('openai', 'key-b');
+      expect(listed()).toEqual(['gpt-from-b']);
+      first.resolve(late);
+      await settle();
+      expect(listed()).toEqual(['gpt-from-b']);
+      expect(JSON.parse(localStorage.getItem('openai_models')!)).toEqual(['gpt-from-b']);
+      expect(view.container.querySelector('button[aria-label="Retry model list for OpenAI"]')).toBeNull();
+    });
+
+    it('a response for a cleared key does not recreate the cache', async () => {
+      const first = deferred();
+      vi.mocked(fetchModels).mockReturnValueOnce(first.promise);
+      view = mount(<ProviderList apiKeys={{ openai: 'key-a' }} dispatch={vi.fn()} selectedPairs={[]} />);
+      click(view.container.querySelector<HTMLButtonElement>('button[aria-label="Clear API key for OpenAI"]')!);
+      view.rerender(<ProviderList apiKeys={{}} dispatch={vi.fn()} selectedPairs={[]} />);
+      first.resolve(['gpt-from-a']);
+      await settle();
+      expect(localStorage.getItem('openai_models')).toBeNull();
+    });
   });
 
   it('identifies the provider when retrying a failed model list', async () => {

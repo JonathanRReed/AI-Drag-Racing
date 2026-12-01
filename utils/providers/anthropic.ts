@@ -24,6 +24,10 @@ import { staticModels } from '../staticModels';
 // values; Fable, Mythos and any unknown name get neither.
 const CLAUDE_VERSION = /^claude-(?:(?:opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?|(\d+)(?:-(\d{1,2}))?-(?:opus|sonnet|haiku))(?:-\d{8}|-latest)?$/;
 
+// "On Opus 4.1, you can specify `temperature` or `top_p`, but not both."
+// https://platform.claude.com/docs/en/release-notes/overview
+const TEMPERATURE_ONLY = /^claude-opus-4-1(?:-\d{8})?$/;
+
 function acceptsSamplingFields(model: string): boolean {
   const match = CLAUDE_VERSION.exec(model);
   if (!match) return false;
@@ -88,7 +92,10 @@ const anthropicService: ProviderService = {
         // https://platform.claude.com/docs/en/api/messages
         max_tokens: settings?.maxTokens ?? 4096,
         ...(acceptsSamplingFields(model)
-          ? { temperature: settings?.temperature ?? 0.7, top_p: settings?.topP ?? 1.0 }
+          ? {
+              temperature: settings?.temperature ?? 0.7,
+              ...(TEMPERATURE_ONLY.test(model) ? {} : { top_p: settings?.topP ?? 1.0 }),
+            }
           : {}),
       }),
       signal,

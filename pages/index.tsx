@@ -298,6 +298,7 @@ export default function Home() {
     return () => mq.removeEventListener('change', handler);
   }, []);
 
+  const tabRefs = useRef<Record<'results' | 'charts', HTMLButtonElement | null>>({ results: null, charts: null });
   const handleReset = useCallback(() => {
     abortRef.current?.abort();
     if (flushTimerRef.current != null) {
@@ -312,7 +313,9 @@ export default function Home() {
     setRaceEpoch((epoch) => epoch + 1);
     setIsDemoRace(false);
     // Charts has no panel without a race, so the next race starts on Responses.
+    // Reset removes its own button, so focus moves to the Responses tab.
     setActiveTab('results');
+    tabRefs.current.results?.focus();
     dispatch({ type: 'RESET_RACE' });
   }, []);
 
@@ -355,7 +358,6 @@ export default function Home() {
   const hasRace = state.results.length > 0;
   // Charts can only be shown once a race has results.
   const shownTab = activeTab === 'charts' && hasRace ? 'charts' : 'results';
-  const tabRefs = useRef<Record<'results' | 'charts', HTMLButtonElement | null>>({ results: null, charts: null });
   // WAI-ARIA tabs pattern: Left and Right move between tabs and select the one
   // reached. Disabled Charts is skipped, so the key leaves focus where it is.
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

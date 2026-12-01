@@ -30,6 +30,11 @@ const brokenControls = () =>
     .map(el => el.getAttribute('aria-controls')!)
     .filter(id => !document.getElementById(id));
 
+// Each tab, active or not, names a panel that is mounted.
+const tabControls = () => (['results', 'charts'] as const).map(name => {
+  const id = tab(name).getAttribute('aria-controls');
+  return id && document.getElementById(id) ? id : null;
+});
 const stage = () => view.container.querySelector<HTMLElement>('section.stage')!;
 const tab = (name: 'results' | 'charts') => view.container.querySelector<HTMLButtonElement>(`#race-tab-${name}`)!;
 const panel = (name: 'results' | 'charts') => document.getElementById(`race-panel-${name}`);
@@ -56,18 +61,19 @@ it('races current small models, still marked as demo lanes', async () => {
 });
 
 it('points every tab at a panel that exists, before and after a race and on either tab', async () => {
+  const panels = ['race-panel-results', 'race-panel-charts'];
   await act(async () => { view = mount(<Home />); });
   expect(brokenControls()).toEqual([]);
+  expect(tabControls()).toEqual(panels);
   await runDemo();
   expect(brokenControls()).toEqual([]);
+  expect(tabControls()).toEqual(panels);
   click(button('Charts'));
-  expect(document.getElementById('race-panel-charts')).not.toBeNull();
   expect(brokenControls()).toEqual([]);
-  expect(view.container.querySelector('#race-tab-charts')?.getAttribute('aria-controls')).toBe('race-panel-charts');
+  expect(tabControls()).toEqual(panels);
   click(button('Responses'));
-  expect(document.getElementById('race-panel-results')).not.toBeNull();
   expect(brokenControls()).toEqual([]);
-  expect(view.container.querySelector('#race-tab-results')?.getAttribute('aria-controls')).toBe('race-panel-results');
+  expect(tabControls()).toEqual(panels);
 });
 
 it('keeps both panels mounted and hides the one not shown', async () => {
@@ -100,13 +106,21 @@ it('moves between the tabs with the arrow keys, with one tab stop', async () => 
   expect([tab('results').tabIndex, tab('charts').tabIndex]).toEqual([0, -1]);
 });
 
-it('returns to Responses on reset from Charts', async () => {
+it('returns to Responses on reset from Charts, with focus, and the next race opens on Responses', async () => {
   await act(async () => { view = mount(<Home />); });
   await runDemo();
   click(button('Charts'));
+  // Keyboard activation of a focused button is a click on it.
+  button('Reset').focus();
   click(button('Reset'));
+  expect(button('Reset')).toBeUndefined();
+  expect(document.activeElement).toBe(tab('results'));
   expect(tab('results').getAttribute('aria-selected')).toBe('true');
   expect(tab('charts').disabled).toBe(true);
   expect(panel('results')?.hidden).toBe(false);
   expect(brokenControls()).toEqual([]);
+  await runDemo();
+  expect(tab('results').getAttribute('aria-selected')).toBe('true');
+  expect(panel('results')?.hidden).toBe(false);
+  expect(panel('charts')?.hidden).toBe(true);
 });

@@ -201,6 +201,8 @@ export default async function handler(req: Request): Promise<Response> {
                 if (!ids.length) throw new Error('Empty model list');
             } catch (e) {
                 clearTimeout(timeoutId);
+                // A page rejected by its declared size was never read; aborting closes its body.
+                controller.abort();
                 console.warn(`[Proxy] Google fetch failed, using fallback`);
                 ids = staticModels('google');
             }
