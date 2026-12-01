@@ -14,7 +14,7 @@ const cohereService: ProviderService = {
 
   async getModels(apiKey: string): Promise<string[]> {
     const res = await fetch('https://api.cohere.com/v1/models', {
-      redirect: 'error',
+      redirect: 'manual',
       headers: { Authorization: `Bearer ${apiKey}` },
     });
     if (!res.ok) throw new Error('Failed to fetch Cohere models');
@@ -40,7 +40,7 @@ const cohereService: ProviderService = {
     let generatedText = '';
 
     const response = await fetch('https://api.cohere.com/v2/chat', {
-      redirect: 'error',
+      redirect: 'manual',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

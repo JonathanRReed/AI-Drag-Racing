@@ -55,11 +55,11 @@ Model and provider selections persist in `localStorage`. No API keys are hard-co
 
 ## What the edge routes allow
 
-The three `/api` routes are a relay for this site's own pages. They hold no provider keys, so a request without your key gets nothing from any provider. Requests only go to the provider hosts fixed in the code, never to a URL the caller supplies, and a redirect from a provider is treated as an error.
+The `/api` routes serve this site's own pages. Two of them relay a request that carries your key to a provider, and the third returns a fixed list of Bedrock model names. They hold no provider keys, so a caller without a valid key gets nothing from any provider. The most they get back is a static list of model names. A made-up key still costs one request to the provider, which the provider rejects. Requests only go to the provider hosts fixed in the code, never to a URL the caller supplies, and a redirect from a provider is treated as an error.
 
 A POST has to carry this site's `Origin`, which keeps other websites and header-less scripts off the routes. A script can forge that header, so it isn't authentication.
 
-There is no rate limit in the code. Cloudflare Pages has no rate limiting binding, and a counter kept in the worker's memory was tried on a preview deployment. It only caught requests that reused one connection. Seventy requests on fresh connections all got through. The limit belongs in a Cloudflare rate limiting rule on `/api/`.
+There is no rate limit in the code. Cloudflare Pages has no rate limiting binding, and a counter kept in the worker's memory was tried on a preview deployment. It caught requests that reused one connection and missed the rest: seventy requests on fresh connections all got through. The limit belongs in a Cloudflare rate limiting rule on `/api/`. That rule only covers the custom domain, so the `pages.dev` hostnames need closing off as well.
 
 ## Add a provider
 

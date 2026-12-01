@@ -38,7 +38,7 @@ const groqService: ProviderService = {
     let generatedText = '';
 
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      redirect: 'error',
+      redirect: 'manual',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

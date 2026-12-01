@@ -37,7 +37,7 @@ const cerebrasService: ProviderService = {
 
     // Cerebras uses OpenAI-compatible API at api.cerebras.ai/v1
     const response = await fetch('https://api.cerebras.ai/v1/chat/completions', {
-      redirect: 'error',
+      redirect: 'manual',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

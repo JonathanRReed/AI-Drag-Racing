@@ -57,7 +57,7 @@ const zhipuService: ProviderService = {
 
         // Zhipu / GLM-4 endpoint
         const response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
-            redirect: 'error',
+            redirect: 'manual',
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

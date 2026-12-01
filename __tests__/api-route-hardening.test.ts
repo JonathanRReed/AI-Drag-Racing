@@ -168,36 +168,59 @@ describe('POST without an Origin header, through the worker', () => {
 
 describe('provider requests never follow a redirect', () => {
   // The key travels in a header. A redirect would hand that header, and the
-  // prompt on a 307 or 308, to whatever host the redirect names.
+  // prompt on a 307 or 308, to whatever host the redirect names. The mode is
+  // 'manual' because Cloudflare's runtime rejects 'error' outright: with it,
+  // fetch throws before any request is made and every race fails.
   const sources = [
     ...fs.readdirSync(path.join(__dirname, '../utils/providers')).filter((file) => file.endsWith('.ts') && file !== 'bedrock.ts').map((file) => `utils/providers/${file}`),
     'pages/api/models.ts',
   ];
 
-  it.each(sources)('every fetch in %s sets redirect: error', (file) => {
+  it.each(sources)('every fetch in %s sets redirect: manual', (file) => {
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     const calls = source.split('await fetch(').slice(1);
     expect(calls.length).toBeGreaterThan(0);
-    for (const call of calls) expect(call.slice(0, call.indexOf('\n', call.indexOf('\n') + 1))).toContain("redirect: 'error'");
+    for (const call of calls) expect(call.slice(0, call.indexOf('\n', call.indexOf('\n') + 1))).toContain("redirect: 'manual',");
   });
 
-  it.each(['openai', 'groq', 'anthropic', 'google', 'cohere', 'mistral', 'together', 'fireworks', 'openrouter', 'cerebras', 'moonshot', 'zhipu'])('%s sends its completion request with redirect: error to an https provider host', async (providerId) => {
+  it.each(['openai', 'groq', 'anthropic', 'google', 'cohere', 'mistral', 'together', 'fireworks', 'openrouter', 'cerebras', 'moonshot', 'zhipu'])('%s sends its completion request with redirect: manual over https', async (providerId) => {
     const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response('nope', { status: 401 }));
     vi.stubGlobal('fetch', upstream);
     const response = await completions(post(`/api/providers/${providerId}/completions`, raceBody()));
     await response.text();
     expect(upstream).toHaveBeenCalledOnce();
     const [url, init] = upstream.mock.calls[0];
-    expect(init?.redirect).toBe('error');
+    expect(init?.redirect).toBe('manual');
     expect(new URL(url).protocol).toBe('https:');
   });
 
-  it.each(['anthropic', 'moonshot', 'groq', 'openai', 'fireworks', 'openrouter', 'together', 'mistral', 'cohere', 'perplexity', 'xai', 'deepseek', 'ai21'])('%s sends its model-list request with redirect: error', async (providerId) => {
+  it.each(['anthropic', 'moonshot', 'groq', 'openai', 'fireworks', 'openrouter', 'together', 'mistral', 'cohere', 'perplexity', 'xai', 'deepseek', 'ai21'])('%s sends its model-list request with redirect: manual', async (providerId) => {
     const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{"data":[]}'));
     vi.stubGlobal('fetch', upstream);
     const response = await models(post('/api/models', JSON.stringify({ providerId, apiKey: 'synthetic-key' })));
     expect(response.status).toBe(200);
     expect(upstream).toHaveBeenCalledOnce();
-    expect(upstream.mock.calls[0][1]?.redirect).toBe('error');
+    expect(upstream.mock.calls[0][1]?.redirect).toBe('manual');
+  });
+
+  // With 'manual' the runtime hands back the 3xx itself. Every provider call
+  // already refuses a response that is not ok, so the redirect ends the lane.
+  it.each(['openai', 'groq', 'anthropic', 'google', 'cohere', 'mistral', 'together', 'fireworks', 'openrouter', 'cerebras', 'moonshot', 'zhipu'])('%s reports a provider redirect as an error after exactly one request', async (providerId) => {
+    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 307, headers: { location: 'https://elsewhere.example/v1' } }));
+    vi.stubGlobal('fetch', upstream);
+    const response = await completions(post(`/api/providers/${providerId}/completions`, raceBody()));
+    const received = await events(response);
+    expect(upstream).toHaveBeenCalledOnce();
+    expect(received.at(-1)?.type).toBe('error');
+    expect(received.at(-1)?.message).toContain('307');
+    expect(received.some((event: { type: string }) => event.type === 'chunk' || event.type === 'metrics')).toBe(false);
+  });
+
+  it('falls back instead of following a redirect from a model-list endpoint', async () => {
+    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 302, headers: { location: 'https://elsewhere.example/v1/models' } }));
+    vi.stubGlobal('fetch', upstream);
+    const response = await models(post('/api/models', JSON.stringify({ providerId: 'openrouter', apiKey: 'synthetic-key' })));
+    expect(upstream).toHaveBeenCalledOnce();
+    expect(await response.json()).toEqual({ data: [] });
   });
 });

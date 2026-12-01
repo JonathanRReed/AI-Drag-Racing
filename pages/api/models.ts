@@ -197,7 +197,7 @@ export default async function handler(req: Request): Promise<Response> {
             const timeoutId = setTimeout(() => controller.abort(), timeout);
             try {
                 const response = await fetch('https://api.anthropic.com/v1/models', {
-                    redirect: 'error',
+                    redirect: 'manual',
                     headers: {
                         'x-api-key': apiKey,
                         'anthropic-version': '2023-06-01',
@@ -222,7 +222,7 @@ export default async function handler(req: Request): Promise<Response> {
             const timeoutId = setTimeout(() => controller.abort(), timeout);
             try {
                 const response = await fetch('https://api.moonshot.ai/v1/models', {
-                    redirect: 'error',
+                    redirect: 'manual',
                     headers: { 'Authorization': `Bearer ${apiKey}` },
                     signal: controller.signal,
                 });
@@ -252,7 +252,7 @@ export default async function handler(req: Request): Promise<Response> {
             const timeoutId = setTimeout(() => controller.abort(), timeout);
             try {
                 const response = await fetch('https://api.groq.com/openai/v1/models', {
-                    redirect: 'error',
+                    redirect: 'manual',
                     headers: { 'Authorization': `Bearer ${apiKey}` },
                     signal: controller.signal,
                 });
@@ -293,7 +293,7 @@ export default async function handler(req: Request): Promise<Response> {
 
             try {
                 const response = await fetch(url, {
-                    redirect: 'error',
+                    redirect: 'manual',
                     headers: { 'Authorization': `Bearer ${apiKey}` },
                     signal: controller.signal,
                 });
