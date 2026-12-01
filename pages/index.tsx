@@ -204,10 +204,10 @@ function appReducer(state: AppState, action: AppAction): AppState {
 // --- Demo race (a separate "test" — lets visitors without API keys watch the viz run) ---
 // Real provider IDs so colors/logos resolve; the "· demo" suffix marks them as simulated.
 const DEMO_LANES: { providerId: string; modelId: string; ttft: number; cps: number; total: number }[] = [
-  { providerId: 'cerebras', modelId: 'llama-3.1-8b · demo', ttft: 190, cps: 820, total: 1300 },
-  { providerId: 'groq', modelId: 'llama-3.3-70b · demo', ttft: 250, cps: 680, total: 1450 },
-  { providerId: 'openai', modelId: 'gpt-4o-mini · demo', ttft: 520, cps: 360, total: 1250 },
-  { providerId: 'anthropic', modelId: 'claude-haiku · demo', ttft: 640, cps: 320, total: 1600 },
+  { providerId: 'cerebras', modelId: 'qwen-3.8-27b · demo', ttft: 190, cps: 820, total: 1300 },
+  { providerId: 'groq', modelId: 'gpt-oss-20b · demo', ttft: 250, cps: 680, total: 1450 },
+  { providerId: 'openai', modelId: 'gpt-6-luna · demo', ttft: 520, cps: 360, total: 1250 },
+  { providerId: 'anthropic', modelId: 'claude-haiku-5-5 · demo', ttft: 640, cps: 320, total: 1600 },
 ];
 const DEMO_SAMPLE =
   "Model speed is really two things: how long you wait for the first token, and how fast the rest of the reply streams after that. Total length matters too. Some models start almost right away and then slow down, while others pause for a second and still finish first. Racing them side by side shows that difference way better than a single average ever could. ";
@@ -1132,7 +1132,7 @@ export default function Home() {
                 role="tab"
                 id="race-tab-results"
                 aria-selected={activeTab === 'results'}
-                aria-controls="race-panel-results"
+                aria-controls={activeTab === 'results' ? 'race-panel-results' : undefined}
                 onClick={() => setActiveTab('results')}
                 className={`race-tab ${activeTab === 'results' ? 'is-active' : ''}`}
               >
@@ -1143,7 +1143,7 @@ export default function Home() {
                 role="tab"
                 id="race-tab-charts"
                 aria-selected={activeTab === 'charts'}
-                aria-controls="race-panel-charts"
+                aria-controls={activeTab === 'charts' && hasRace ? 'race-panel-charts' : undefined}
                 onClick={() => setActiveTab('charts')}
                 className={`race-tab ${activeTab === 'charts' ? 'is-active' : ''}`}
                 disabled={!hasRace}

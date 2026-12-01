@@ -45,7 +45,7 @@ To try the interface without a key, click Run a demo race. Demo timings are simu
 
 ## Providers
 
-The registry includes OpenAI, Groq, Fireworks, Together, Azure, Anthropic, Google Gemini, OpenRouter, AWS Bedrock, Cohere, Mistral, Perplexity, xAI, DeepSeek, AI21, and Cerebras. Provider capabilities and model availability differ; see [utils/providers.ts](utils/providers.ts).
+You can race OpenAI, Groq, Fireworks, Together, Anthropic, Google Gemini, OpenRouter, Cohere, Mistral, Cerebras, Moonshot AI, and Z.AI. The registry also lists Azure, AWS Bedrock, Perplexity, xAI, DeepSeek, and AI21, but they cannot race yet. Provider capabilities and model availability differ; see [utils/providers.ts](utils/providers.ts).
 
 ## Keys and stored settings
 

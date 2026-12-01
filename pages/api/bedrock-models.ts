@@ -2,18 +2,10 @@
 export const config = { runtime: 'edge' };
 
 import { corsHeadersForRequest, redactCredentials } from '../../utils/requestSecurity';
+import { staticModels } from '../../utils/staticModels';
 
 // Edge-friendly static list of common Bedrock text models.
-const STATIC_BEDROCK_MODELS: string[] = [
-  'amazon.titan-text-lite-v1',
-  'amazon.titan-text-express-v1',
-  'anthropic.claude-3-haiku-20240307-v1:0',
-  'anthropic.claude-3-sonnet-20240229-v1:0',
-  'anthropic.claude-3-opus-20240229-v1:0',
-  'mistral.mistral-large-2402-v1:0',
-  'ai21.j2-mid-v1',
-  'ai21.j2-ultra-v1',
-];
+const STATIC_BEDROCK_MODELS: string[] = staticModels('bedrock');
 
 export default async function handler(req: Request): Promise<Response> {
   const corsHeaders = corsHeadersForRequest(req);

@@ -63,7 +63,7 @@ export const PROVIDERS: ProviderConfig[] = [
     displayName: 'Google Gemini',
     requiresApiKey: true,
     logoUrl: ICON('gemini'),
-    fetcher: fetchGoogleModels, // always returns []
+    fetcher: fetchGoogleModels,
   },
   {
     id: 'openrouter',

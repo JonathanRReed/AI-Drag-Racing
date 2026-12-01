@@ -7,6 +7,7 @@ import {
   ModelSettings,
 } from '../providerService';
 import { approxTokensFromText } from '../tokens';
+import { staticModels } from '../staticModels';
 
 // Missing fields can retain earlier reports; a present invalid field cannot.
 function reportedCount(value: unknown): number | undefined {
@@ -86,13 +87,9 @@ export function geminiModelPath(model: string): string {
 const googleService: ProviderService = {
   providerId: 'google',
 
-  async getModels(apiKey: string): Promise<string[]> {
-    // Models are hardcoded for now, as fetching them can be complex.
-    return [
-      'gemini-1.5-flash-latest',
-      'gemini-1.5-pro-latest',
-      'gemini-1.0-pro',
-    ];
+  async getModels(_apiKey: string): Promise<string[]> {
+    // The picker lists live models through /api/models; this is the offline list.
+    return staticModels('google');
   },
 
   async *generate(

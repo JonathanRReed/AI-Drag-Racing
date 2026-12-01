@@ -432,3 +432,15 @@ test('ResultsDisplay Reset retires lane choices and old timers before the next r
   act(() => { vi.advanceTimersByTime(1); });
   expect(expanded()).toEqual(['false', 'false']);
 });
+
+describe('RaceLane and the React Compiler', () => {
+  // The compiler skips a whole component when it finds any react-hooks lint
+  // suppression in it. RaceLane re-renders on every streamed text flush, so a
+  // skip costs work on each frame of a race.
+  test('carries no react-hooks lint suppression', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const source = readFileSync(join(__dirname, '../components/main/RaceLane.tsx'), 'utf8');
+    expect(source).not.toMatch(/eslint-disable[^\n]*react-hooks/);
+  });
+});

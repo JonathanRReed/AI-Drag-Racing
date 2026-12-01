@@ -194,7 +194,7 @@ describe('provider requests never follow a redirect', () => {
     expect(new URL(url).protocol).toBe('https:');
   });
 
-  it.each(['anthropic', 'moonshot', 'groq', 'openai', 'fireworks', 'openrouter', 'together', 'mistral', 'cohere', 'perplexity', 'xai', 'deepseek', 'ai21'])('%s sends its model-list request with redirect: manual', async (providerId) => {
+  it.each(['anthropic', 'moonshot', 'groq', 'google', 'openai', 'fireworks', 'openrouter', 'together', 'mistral', 'cohere', 'perplexity', 'xai', 'deepseek', 'ai21'])('%s sends its model-list request with redirect: manual', async (providerId) => {
     const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{"data":[]}'));
     vi.stubGlobal('fetch', upstream);
     const response = await models(post('/api/models', JSON.stringify({ providerId, apiKey: 'synthetic-key' })));
@@ -216,13 +216,17 @@ describe('provider requests never follow a redirect', () => {
     expect(received.some((event: { type: string }) => event.type === 'chunk' || event.type === 'metrics')).toBe(false);
   });
 
-  it('falls back instead of following a redirect from a model-list endpoint', async () => {
-    // A parseable body, so only the status check stands between this
-    // response and the model list.
-    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{"data":[{"id":"from-a-redirect"}]}', { status: 302, headers: { location: 'https://elsewhere.example/v1/models' } }));
+  it.each(['anthropic', 'moonshot', 'groq', 'openrouter', 'google'])('%s falls back instead of following a redirect from its model-list endpoint', async (providerId) => {
+    // A parseable body in both shapes the route reads, so only the status
+    // check stands between this response and the model list.
+    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response(
+      '{"data":[{"id":"from-a-redirect"}],"models":[{"name":"models/from-a-redirect","supportedGenerationMethods":["generateContent"]}]}',
+      { status: 302, headers: { location: 'https://elsewhere.example/v1/models' } },
+    ));
     vi.stubGlobal('fetch', upstream);
-    const response = await models(post('/api/models', JSON.stringify({ providerId: 'openrouter', apiKey: 'synthetic-key' })));
+    const response = await models(post('/api/models', JSON.stringify({ providerId, apiKey: 'synthetic-key' })));
     expect(upstream).toHaveBeenCalledOnce();
-    expect(await response.json()).toEqual({ data: [] });
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).not.toContain('from-a-redirect');
   });
 });
