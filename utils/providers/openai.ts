@@ -14,6 +14,7 @@ const openAIService: ProviderService = {
 
   async getModels(apiKey: string): Promise<string[]> {
     const response = await fetch('https://api.openai.com/v1/models', {
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${apiKey}`,
       },
@@ -39,6 +40,7 @@ const openAIService: ProviderService = {
     let generatedText = '';
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      redirect: 'error',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

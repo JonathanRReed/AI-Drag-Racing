@@ -31,6 +31,7 @@ const moonshotService: ProviderService = {
     async getModels(apiKey: string): Promise<string[]> {
         try {
             const response = await fetch('https://api.moonshot.ai/v1/models', {
+                redirect: 'error',
                 headers: {
                     Authorization: `Bearer ${apiKey}`,
                 },
@@ -62,6 +63,7 @@ const moonshotService: ProviderService = {
         let generatedText = '';
 
         const response = await fetch('https://api.moonshot.ai/v1/chat/completions', {
+            redirect: 'error',
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

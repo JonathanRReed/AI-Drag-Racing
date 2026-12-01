@@ -15,6 +15,9 @@ export function isAllowedRequestOrigin(request: Request): boolean {
   try {
     const requestUrl = new URL(request.url);
     const originUrl = new URL(origin);
+    // A browser sends a bare origin. Refuse a value that only parses to one
+    // (a path, userinfo, or blob: prefix), since the header is echoed back.
+    if (originUrl.origin !== origin) return false;
     if (originUrl.origin === requestUrl.origin) return true;
     if (originUrl.origin === PRODUCTION_ORIGIN) return true;
     return isLoopback(requestUrl.hostname) && isLoopback(originUrl.hostname);

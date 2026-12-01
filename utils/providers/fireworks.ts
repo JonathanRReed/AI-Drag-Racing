@@ -30,6 +30,7 @@ const fireworksService: ProviderService = {
     let generatedText = '';
 
     const response = await fetch('https://api.fireworks.ai/inference/v1/chat/completions', {
+      redirect: 'error',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

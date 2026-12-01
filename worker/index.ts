@@ -2,7 +2,6 @@ import models from '../pages/api/models';
 import bedrockModels from '../pages/api/bedrock-models';
 import completions from '../pages/api/providers/[providerId]/completions';
 import securityHeaders from '../lib/security-headers.json';
-import { takeRequest } from '../utils/rateLimit';
 
 interface PagesEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -10,29 +9,13 @@ interface PagesEnv {
 
 // This is the complete application-owned request surface. The build verifies
 // these same descriptors in the emitted worker, not an unrelated route list.
-//
-// postsPerMinute is a per-client ceiling on POSTs, counted per worker isolate
-// (see utils/rateLimit.ts). One race sends one completions POST per lane, so
-// 120 leaves room for several full races a minute.
 export const apiRoutes = [
-  { path: '/api/models', matches: (path: string) => path === '/api/models', handler: models, postsPerMinute: 60 },
-  { path: '/api/bedrock-models', matches: (path: string) => path === '/api/bedrock-models', handler: bedrockModels, postsPerMinute: 60 },
+  { path: '/api/models', matches: (path: string) => path === '/api/models', handler: models },
+  { path: '/api/bedrock-models', matches: (path: string) => path === '/api/bedrock-models', handler: bedrockModels },
   // The former adapter used a case-insensitive dynamic route matcher, while
   // the existing handler performs its own case-sensitive provider extraction.
-  { path: '/api/providers/[providerId]/completions', matches: (path: string) => /^\/api\/providers\/[^/]+\/completions$/i.test(path), handler: completions, postsPerMinute: 120 },
+  { path: '/api/providers/[providerId]/completions', matches: (path: string) => /^\/api\/providers\/[^/]+\/completions$/i.test(path), handler: completions },
 ] as const;
-
-function tooManyRequests(retryAfterSeconds: number): Response {
-  return new Response(JSON.stringify({ error: `Too many requests. Try again in ${retryAfterSeconds} seconds.` }), {
-    status: 429,
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store',
-      'Retry-After': String(retryAfterSeconds),
-      'Vary': 'Origin',
-    },
-  });
-}
 
 function apiResponse(request: Request, response: Response): Response {
   const headers = new Headers(securityHeaders);
@@ -63,12 +46,6 @@ export default {
     }
     const route = apiRoutes.find(route => route.matches(url.pathname));
     if (route) {
-      if (request.method === 'POST') {
-        // Cloudflare sets CF-Connecting-IP itself, so a client cannot choose it.
-        const client = request.headers.get('cf-connecting-ip') ?? 'unknown';
-        const limit = takeRequest(`${route.path} ${client}`, route.postsPerMinute);
-        if (!limit.allowed) return apiResponse(request, tooManyRequests(limit.retryAfterSeconds));
-      }
       // Pass the actual incoming Request, including its body, signal and cf.
       return apiResponse(request, await route.handler(request));
     }

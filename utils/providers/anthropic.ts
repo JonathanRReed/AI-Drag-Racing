@@ -18,6 +18,7 @@ const anthropicService: ProviderService = {
     // Requires x-api-key and anthropic-version headers.
     try {
       const res = await fetch('https://api.anthropic.com/v1/models', {
+        redirect: 'error',
         headers: {
           'x-api-key': apiKey,
           'anthropic-version': '2023-06-01',
@@ -54,6 +55,7 @@ const anthropicService: ProviderService = {
     let generatedText = '';
 
     const response = await fetch('https://api.anthropic.com/v1/messages', {
+      redirect: 'error',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

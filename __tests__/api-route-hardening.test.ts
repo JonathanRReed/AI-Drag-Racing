@@ -5,7 +5,8 @@ import models from '../pages/api/models';
 import bedrockModels from '../pages/api/bedrock-models';
 import { getProviderService, registerProviderService, type ModelSettings } from '../utils/providerService';
 import { geminiModelPath } from '../utils/providers/google';
-import { RATE_LIMIT_WINDOW_MS, resetRateLimits, takeRequest } from '../utils/rateLimit';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const origin = 'https://ai-dragrace.jonathanrreed.com';
 const env = () => ({ ASSETS: { fetch: vi.fn(async () => new Response(null, { status: 404 })) } });
@@ -16,11 +17,7 @@ const post = (path: string, body: string, headers: Record<string, string> = { or
 const events = async (response: Response) =>
   (await response.text()).split('\n\n').filter(Boolean).map((line) => JSON.parse(line.slice(6)));
 
-beforeEach(() => resetRateLimits());
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
+afterEach(() => vi.unstubAllGlobals());
 
 describe('Gemini model name in the request path', () => {
   it.each([
@@ -139,68 +136,68 @@ describe('POST without an Origin header', () => {
   });
 });
 
-describe('request limiter', () => {
-  it('allows the limit, refuses the next request, and reopens after the window', () => {
-    const start = 1_000_000;
-    for (let i = 0; i < 3; i++) expect(takeRequest('a', 3, start + i)).toEqual({ allowed: true });
-    expect(takeRequest('a', 3, start + 10_000)).toEqual({ allowed: false, retryAfterSeconds: 50 });
-    expect(takeRequest('a', 3, start + RATE_LIMIT_WINDOW_MS - 1)).toEqual({ allowed: false, retryAfterSeconds: 1 });
-    expect(takeRequest('a', 3, start + RATE_LIMIT_WINDOW_MS)).toEqual({ allowed: true });
-  });
-
-  it('counts each key on its own', () => {
-    expect(takeRequest('a', 1, 0)).toEqual({ allowed: true });
-    expect(takeRequest('a', 1, 1)).toMatchObject({ allowed: false });
-    expect(takeRequest('b', 1, 1)).toEqual({ allowed: true });
-  });
-
-  it('keeps memory bounded when every key is still inside its window', () => {
-    for (let i = 0; i < 25_000; i++) expect(takeRequest(`client-${i}`, 1, 5)).toEqual({ allowed: true });
-    // The table was cleared on the way, so an early key starts a new window.
-    expect(takeRequest('client-0', 1, 6)).toEqual({ allowed: true });
+describe('Origin values that only parse to the site origin', () => {
+  it.each([
+    `${origin}/extra`,
+    'https://user:pass@ai-dragrace.jonathanrreed.com',
+    `blob:${origin}/6f1c0f5e-0000-4000-8000-000000000000`,
+    `${origin}/`,
+    'null',
+  ])('refuses %s and never echoes it back', async (value) => {
+    const upstream = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', upstream);
+    const response = await completions(post('/api/providers/openai/completions', raceBody(), { origin: value }));
+    expect(response.status).toBe(403);
+    expect(response.headers.has('access-control-allow-origin')).toBe(false);
+    expect(upstream).not.toHaveBeenCalled();
   });
 });
 
-describe('worker rate limit', () => {
-  const from = (ip: string, path = '/api/bedrock-models') => post(path, '{}', { origin, 'cf-connecting-ip': ip });
-
-  it('answers 429 with Retry-After once one client passes the route limit, and leaves other clients alone', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-11-30T12:00:00Z'));
-    for (let i = 0; i < 60; i++) expect((await worker.fetch(from('203.0.113.7'), env())).status).toBe(200);
-
-    const refused = await worker.fetch(from('203.0.113.7'), env());
-    expect(refused.status).toBe(429);
-    expect(refused.headers.get('retry-after')).toBe('60');
-    expect(refused.headers.get('cache-control')).toBe('no-store');
-    expect(refused.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(await refused.json()).toEqual({ error: 'Too many requests. Try again in 60 seconds.' });
-
-    expect((await worker.fetch(from('203.0.113.8'), env())).status).toBe(200);
-
-    vi.setSystemTime(new Date('2026-11-30T12:01:00Z'));
-    expect((await worker.fetch(from('203.0.113.7'), env())).status).toBe(200);
-  });
-
-  it('stops forwarding to the provider once the completions limit is reached', async () => {
-    const upstream = vi.fn(async () => new Response('nope', { status: 401 }));
+describe('POST without an Origin header, through the worker', () => {
+  it.each(['/api/providers/openai/completions', '/api/models', '/api/bedrock-models'])('gets a 403 from %s with the security headers', async (route) => {
+    const upstream = vi.fn(async () => new Response('{}'));
     vi.stubGlobal('fetch', upstream);
-    const race = () => post('/api/providers/openai/completions', raceBody(), { origin, 'cf-connecting-ip': '203.0.113.9' });
-    for (let i = 0; i < 120; i++) {
-      const response = await worker.fetch(race(), env());
-      expect(response.status).toBe(200);
-      await response.text();
-    }
-    expect(upstream).toHaveBeenCalledTimes(120);
-    expect((await worker.fetch(race(), env())).status).toBe(429);
-    expect(upstream).toHaveBeenCalledTimes(120);
+    const response = await worker.fetch(post(route, raceBody(), {}), env());
+    expect(response.status).toBe(403);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('x-frame-options')).toBe('DENY');
+    expect(await response.json()).toMatchObject({ error: 'Origin not allowed' });
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
+
+describe('provider requests never follow a redirect', () => {
+  // The key travels in a header. A redirect would hand that header, and the
+  // prompt on a 307 or 308, to whatever host the redirect names.
+  const sources = [
+    ...fs.readdirSync(path.join(__dirname, '../utils/providers')).filter((file) => file.endsWith('.ts') && file !== 'bedrock.ts').map((file) => `utils/providers/${file}`),
+    'pages/api/models.ts',
+  ];
+
+  it.each(sources)('every fetch in %s sets redirect: error', (file) => {
+    const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    const calls = source.split('await fetch(').slice(1);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) expect(call.slice(0, call.indexOf('\n', call.indexOf('\n') + 1))).toContain("redirect: 'error'");
   });
 
-  it('does not count preflights or reads against the POST limit', async () => {
-    for (let i = 0; i < 200; i++) {
-      const preflight = new Request(`${origin}/api/bedrock-models`, { method: 'OPTIONS', headers: { origin, 'cf-connecting-ip': '203.0.113.10' } });
-      expect((await worker.fetch(preflight, env())).status).toBe(204);
-    }
-    expect((await worker.fetch(from('203.0.113.10'), env())).status).toBe(200);
+  it.each(['openai', 'groq', 'anthropic', 'google', 'cohere', 'mistral', 'together', 'fireworks', 'openrouter', 'cerebras', 'moonshot', 'zhipu'])('%s sends its completion request with redirect: error to an https provider host', async (providerId) => {
+    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response('nope', { status: 401 }));
+    vi.stubGlobal('fetch', upstream);
+    const response = await completions(post(`/api/providers/${providerId}/completions`, raceBody()));
+    await response.text();
+    expect(upstream).toHaveBeenCalledOnce();
+    const [url, init] = upstream.mock.calls[0];
+    expect(init?.redirect).toBe('error');
+    expect(new URL(url).protocol).toBe('https:');
+  });
+
+  it.each(['anthropic', 'moonshot', 'groq', 'openai', 'fireworks', 'openrouter', 'together', 'mistral', 'cohere', 'perplexity', 'xai', 'deepseek', 'ai21'])('%s sends its model-list request with redirect: error', async (providerId) => {
+    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{"data":[]}'));
+    vi.stubGlobal('fetch', upstream);
+    const response = await models(post('/api/models', JSON.stringify({ providerId, apiKey: 'synthetic-key' })));
+    expect(response.status).toBe(200);
+    expect(upstream).toHaveBeenCalledOnce();
+    expect(upstream.mock.calls[0][1]?.redirect).toBe('error');
   });
 });

@@ -113,6 +113,7 @@ const googleService: ProviderService = {
     const url = `https://generativelanguage.googleapis.com/v1beta/${geminiModelPath(model)}:streamGenerateContent?alt=sse`;
 
     const response = await fetch(url, {
+      redirect: 'error',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
