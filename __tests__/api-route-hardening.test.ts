@@ -217,7 +217,9 @@ describe('provider requests never follow a redirect', () => {
   });
 
   it('falls back instead of following a redirect from a model-list endpoint', async () => {
-    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 302, headers: { location: 'https://elsewhere.example/v1/models' } }));
+    // A parseable body, so only the status check stands between this
+    // response and the model list.
+    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{"data":[{"id":"from-a-redirect"}]}', { status: 302, headers: { location: 'https://elsewhere.example/v1/models' } }));
     vi.stubGlobal('fetch', upstream);
     const response = await models(post('/api/models', JSON.stringify({ providerId: 'openrouter', apiKey: 'synthetic-key' })));
     expect(upstream).toHaveBeenCalledOnce();
