@@ -168,15 +168,17 @@ const RaceLane: React.FC<RaceLaneProps> = ({
     return () => window.clearTimeout(timer);
   }, [status, expanded, userControlled]);
 
-  // Respond to parent broadcast collapse/expand commands
+  // Respond to parent broadcast collapse/expand commands. Each command bumps
+  // the version, so a new object with the same values is not a new command.
+  const forceVersion = force?.version;
+  const forceCollapsed = force?.collapsed;
   useEffect(() => {
-    if (!force) return;
+    if (forceVersion === undefined) return;
     // The initial broadcast is inherited state, not a new user command.
-    if (force.version !== lastForceVersion.current) setUserControlled(true);
-    lastForceVersion.current = force.version;
-    setExpanded(!force.collapsed);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [force?.version]);
+    if (forceVersion !== lastForceVersion.current) setUserControlled(true);
+    lastForceVersion.current = forceVersion;
+    setExpanded(!forceCollapsed);
+  }, [forceVersion, forceCollapsed]);
 
   return (
     <article className="lane-card" data-status={status} data-expanded={expanded ? 'true' : 'false'} style={{ '--lane': laneColor } as React.CSSProperties}>

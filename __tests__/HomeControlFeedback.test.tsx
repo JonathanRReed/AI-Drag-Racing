@@ -56,5 +56,6 @@ it('mentions provider enablement when an otherwise configured model cannot start
   click(enable);
   expect(start.disabled).toBe(false);
   expect(start.hasAttribute('aria-describedby')).toBe(false);
-  expect(fetch).not.toHaveBeenCalled();
+  // The picker refreshes the cached model list once; no race request is sent.
+  expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api/models']);
 });

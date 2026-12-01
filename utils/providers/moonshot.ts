@@ -7,23 +7,23 @@ import {
 import { redactCredentials } from '../requestSecurity';
 import { finalTokenTotal, approxTokensFromText } from '../tokens';
 import { parseSseJson } from '../sse';
+import { staticModels } from '../staticModels';
 
-// Moonshot AI / Kimi models - comprehensive list (Dec 2025)
-export const MOONSHOT_MODELS = [
-    // Kimi 2 Series (Latest reasoning models)
-    'kimi-k2-0905-preview',
-    'kimi-k2-thinking',
-    'kimi-k2-turbo-preview',
-    'kimi-k2-instruct',
-    // Kimi Latest (Auto-updated)
-    'kimi-latest',
-    // Moonshot V1 Series (Context-length variants)
-    'moonshot-v1-8k',
-    'moonshot-v1-32k',
-    'moonshot-v1-128k',
-    // Moonshot V1 Auto (Auto-select context)
-    'moonshot-v1-auto',
-];
+// Kimi K3 request rules, from https://platform.kimi.ai/docs/api/models-overview.md
+// - temperature and top_p: "\"Fixed\" means the parameter cannot be modified: passing
+//   any other value returns an error, so do not pass it explicitly." This holds for
+//   the K3 series, kimi-k2.7-code and kimi-k2.6, so no Kimi request carries them.
+// - reasoning_effort: the K3 series takes "\"low\" / \"high\" / \"max\" (default
+//   \"max\")"; kimi-k2.7-code and kimi-k2.6: "Not supported".
+// - max_completion_tokens: "max_tokens ... Deprecated, please refer to
+//   max_completion_tokens" (https://platform.kimi.ai/docs/api/chat.md).
+const K3_SERIES = /^kimi-k3(?:[.-]|$)/;
+
+function kimiReasoningEffort(model: string, effort: ModelSettings['reasoningEffort']): 'low' | 'high' | undefined {
+    if (!K3_SERIES.test(model)) return undefined;
+    // K3 has no medium level. Leave it at its default rather than guess a neighbour.
+    return effort === 'low' || effort === 'high' ? effort : undefined;
+}
 
 const moonshotService: ProviderService = {
     providerId: 'moonshot',
@@ -40,13 +40,12 @@ const moonshotService: ProviderService = {
                 throw new Error('Failed to fetch Moonshot models');
             }
             const { data } = await response.json();
-            const fetchedModels = data.map((model: any) => model.id);
-            // Merge with static list to ensure we always have key models
-            const allModels = new Set([...fetchedModels, ...MOONSHOT_MODELS]);
-            return Array.from(allModels);
+            const ids = Array.isArray(data) ? data.map((model: any) => model?.id).filter((id: unknown) => typeof id === 'string') : [];
+            // A live list is shown as it is; the static list covers only a failed or empty one.
+            return ids.length ? ids : staticModels('moonshot');
         } catch (e) {
-            console.warn('Moonshot fetch models failed, using comprehensive fallback:', redactCredentials(e, apiKey));
-            return MOONSHOT_MODELS;
+            console.warn('Moonshot fetch models failed, using static list:', redactCredentials(e, apiKey));
+            return staticModels('moonshot');
         }
     },
 
@@ -61,6 +60,7 @@ const moonshotService: ProviderService = {
         let firstTokenTime: number | undefined;
         let tokenCount = 0;
         let generatedText = '';
+        const reasoningEffort = kimiReasoningEffort(model, settings?.reasoningEffort);
 
         const response = await fetch('https://api.moonshot.ai/v1/chat/completions', {
             redirect: 'manual',
@@ -73,13 +73,8 @@ const moonshotService: ProviderService = {
                 model,
                 messages: [{ role: 'user', content: prompt }],
                 stream: true,
-                temperature: settings?.temperature ?? 0.3,
-                max_tokens: settings?.maxTokens ?? 4096,
-                top_p: settings?.topP ?? 1.0,
-                // Reasoning effort for Kimi 2 thinking models
-                ...(model.includes('k2') || model.includes('thinking') ? {
-                    reasoning_effort: settings?.reasoningEffort ?? 'medium'
-                } : {}),
+                max_completion_tokens: settings?.maxTokens ?? 4096,
+                ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
             }),
             signal,
         });

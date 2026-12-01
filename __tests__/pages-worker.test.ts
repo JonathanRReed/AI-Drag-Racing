@@ -66,7 +66,7 @@ describe('native Pages routing contract', () => {
   it('routes POST with a query string without changing handler behavior', async () => {
     const response = await worker.fetch(request('/api/bedrock-models?providerId=anything', 'POST'), env());
     expect(response.status).toBe(200);
-    expect((await response.json()).models).toContain('amazon.titan-text-lite-v1');
+    expect((await response.json()).models).toContain('anthropic.claude-haiku-5-5');
   });
 
   it.each(['/api', '/api/unknown', '/api/models/extra', '/api/providers//completions', '/api/providers/openai/completions/extra', '/api/providers/openai/other', '/api/Models', '/api/models//', '/api//models/'])('keeps unknown API path %s a 404, never a partial handler match', async (path) => {

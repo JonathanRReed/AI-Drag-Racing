@@ -1,129 +1,80 @@
 export const config = { runtime: 'edge' };
 
 import { corsHeadersForRequest, readJsonBodyWithLimit, redactCredentials, sanitizeApiKey, sanitizeModelIds } from '../../utils/requestSecurity';
+import { staticModels } from '../../utils/staticModels';
+import { geminiModelPath } from '../../utils/providers/google';
 
 type ModelResponse = {
     data: string[];
     error?: string;
 };
 
-// Comprehensive static fallback lists for when API calls fail
-const STATIC_FALLBACKS: Record<string, string[]> = {
-    perplexity: [
-        'sonar',
-        'sonar-pro',
-        'sonar-reasoning',
-        'sonar-reasoning-pro',
-    ],
-    xai: [
-        'grok-2-latest',
-        'grok-3',
-        'grok-3-mini',
-        'grok-3-reasoning',
-    ],
-    deepseek: [
-        'deepseek-chat',
-        'deepseek-reasoner',
-    ],
-    ai21: [
-        'jamba-1.5-mini',
-        'jamba-1.5-large',
-        'jamba-large-1.7-2025-07',
-        'jamba-mini-2-2026-01',
-    ],
-    groq: [
-        // Llama 3/3.1/3.3 Series
-        'llama-3.3-70b-versatile',
-        'llama-3.1-70b-versatile',
-        'llama-3.1-8b-instant',
-        'llama3-70b-8192',
-        'llama3-8b-8192',
-        'llama-guard-3-8b',
-        'meta-llama/llama-guard-4-12b',
-        // Llama 4 Preview
-        'groq/meta-llama/llama-4-maverick-17b-128e-instruct',
-        'groq/meta-llama/llama-4-scout-17b-16e-instruct',
-        // Mistral / Mixtral
-        'mistral-saba-24b',
-        'mixtral-8x7b-32768',
-        // Gemma
-        'gemma2-9b-it',
-        // Whisper
-        'whisper-large-v3',
-        'whisper-large-v3-turbo',
-        // Qwen
-        'qwen-qwq-32b',
-        'qwen/qwen3-32b',
-        // Moonshot on Groq
-        'moonshotai/kimi-k2-instruct',
-    ],
-    anthropic: [
-        // Claude 4.5 Series (Late 2025)
-        'claude-opus-4-5-20251101',
-        'claude-sonnet-4-5-20250929',
-        'claude-haiku-4-5-20251001',
-        // Claude 4.0 Series
-        'claude-sonnet-4-20250514',
-        'claude-opus-4-20250522',
-        'claude-3-7-sonnet-20250224',
-        // Claude 3.5 Series
-        'claude-3-5-sonnet-20241022',
-        'claude-3-5-haiku-20241022',
-        'claude-3-5-sonnet-20240620',
-        // Legacy
-        'claude-3-opus-20240229',
-        'claude-3-sonnet-20240229',
-        'claude-3-haiku-20240307',
-    ],
-    moonshot: [
-        // Kimi 2 Series
-        'kimi-k2-0905-preview',
-        'kimi-k2-thinking',
-        'kimi-k2-turbo-preview',
-        'kimi-k2-instruct',
-        'kimi-latest',
-        // Moonshot V1 Series
-        'moonshot-v1-8k',
-        'moonshot-v1-32k',
-        'moonshot-v1-128k',
-        'moonshot-v1-auto',
-    ],
-    zhipu: [
-        // GLM-4.6 Series
-        'glm-4.6',
-        'glm-4.6-thinking',
-        // GLM-4 Plus
-        'glm-4-plus',
-        'glm-4-plus-0828',
-        // GLM-4 Base
-        'glm-4',
-        'glm-4-0520',
-        'glm-4-long',
-        // GLM-4 Air/Flash
-        'glm-4-air',
-        'glm-4-airx',
-        'glm-4-flash',
-        'glm-4-flashx',
-        // Vision
-        'glm-4v',
-        'glm-4v-plus',
-        // Code
-        'codegeex-4',
-    ],
-    openai: [
-        'gpt-4o',
-        'gpt-4o-mini',
-        'gpt-4-turbo',
-        'gpt-4',
-        'gpt-3.5-turbo',
-        'o1',
-        'o1-mini',
-        'o1-preview',
-        'o3',
-        'o3-mini',
-        'gpt-5-preview',
-    ],
-};
+const GEMINI_MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+// Google returns up to 1000 models a page at this size, so a second page is
+// unlikely. The cap keeps a looping page token from holding the route open.
+const GEMINI_MAX_PAGES = 3;
+const GEMINI_TEXT_METHODS = ['generateContent', 'streamGenerateContent'];
+// A page of about 100 models is roughly 100 KB today. 2 MB leaves room for a
+// full 1000-model page without letting a broken upstream fill the worker's memory.
+const GEMINI_MAX_PAGE_BYTES = 2_000_000;
+// Page tokens are opaque but short. A longer one is not worth another request.
+const GEMINI_MAX_PAGE_TOKEN_LENGTH = 1024;
+// The models resource has no output modality field
+// (https://ai.google.dev/api/models#Resource:Model), so models whose generateContent
+// answers in audio, images or video are known by the names Google gives them in
+// https://ai.google.dev/gemini-api/docs/models: *-tts, *-image, *-live, *-native-audio,
+// *-transcribe, *-live-translate, Nano Banana, Gemini Omni, Genie, Imagen, Lyria and Veo.
+// A race lane reads text parts only.
+const GEMINI_NON_TEXT_MODEL = /(?:^|-)(?:tts|image|live|native-audio|transcribe|translate)(?:-|$)|^(?:gemini-nano-banana|gemini-omni|genie|imagen|lyria|veo)(?:-|$)/;
+
+// Gemini answers with { models: [{ name: 'models/x', supportedGenerationMethods }], nextPageToken }.
+// Keep the models a race can call, as bare IDs the completion route accepts.
+function geminiTextModelIds(payload: unknown): string[] {
+    const models = payload && typeof payload === 'object' ? (payload as Record<string, unknown>).models : undefined;
+    if (!Array.isArray(models)) return [];
+    const ids: string[] = [];
+    for (const model of models) {
+        if (!model || typeof model !== 'object') continue;
+        const { name, supportedGenerationMethods: methods } = model as Record<string, unknown>;
+        if (typeof name !== 'string' || !Array.isArray(methods)) continue;
+        if (!methods.some((method) => GEMINI_TEXT_METHODS.includes(method))) continue;
+        if (!name.startsWith('models/')) continue;
+        try {
+            const id = geminiModelPath(name).slice('models/'.length);
+            if (!GEMINI_NON_TEXT_MODEL.test(id)) ids.push(id);
+        } catch {
+            // Not a name the completion route would send to Google.
+        }
+    }
+    return ids;
+}
+
+async function listGeminiModels(apiKey: string, signal: AbortSignal): Promise<string[]> {
+    const ids: string[] = [];
+    let pageToken = '';
+    for (let page = 0; page < GEMINI_MAX_PAGES; page++) {
+        const url = new URL(GEMINI_MODELS_URL);
+        url.searchParams.set('pageSize', '1000');
+        if (pageToken) url.searchParams.set('pageToken', pageToken);
+        const response = await fetch(url.toString(), {
+            redirect: 'manual',
+            headers: { 'x-goog-api-key': apiKey },
+            signal,
+        });
+        if (!response.ok) {
+            throw new Error(`Google error: ${response.status}`);
+        }
+        const parsed = await readJsonBodyWithLimit(response, GEMINI_MAX_PAGE_BYTES);
+        if (!parsed.ok) throw new Error(`Google model page unreadable: ${parsed.error}`);
+        const data = parsed.value;
+        ids.push(...geminiTextModelIds(data));
+        const next = data && typeof data === 'object' ? (data as Record<string, unknown>).nextPageToken : undefined;
+        if (typeof next !== 'string' || !next || next.length > GEMINI_MAX_PAGE_TOKEN_LENGTH) break;
+        pageToken = next;
+    }
+    // Validate here, so a page of unusable IDs falls back instead of returning [].
+    return sanitizeModelIds(ids);
+}
 
 function jsonResponse(data: ModelResponse, corsHeaders: Record<string, string>, status = 200): Response {
     return new Response(JSON.stringify(data), {
@@ -210,10 +161,11 @@ export default async function handler(req: Request): Promise<Response> {
                 }
                 const data = await response.json();
                 ids = extractModelIds(data);
+                if (!ids.length) throw new Error('Empty model list');
             } catch (e) {
                 clearTimeout(timeoutId);
                 console.warn(`[Proxy] Anthropic fetch failed, using fallback`);
-                ids = STATIC_FALLBACKS.anthropic;
+                ids = staticModels('anthropic');
             }
         }
 
@@ -232,19 +184,33 @@ export default async function handler(req: Request): Promise<Response> {
                 }
                 const data = await response.json();
                 ids = extractModelIds(data);
-                // Merge with static fallback to ensure key models are always present
-                const merged = new Set([...ids, ...STATIC_FALLBACKS.moonshot]);
-                ids = Array.from(merged);
+                if (!ids.length) throw new Error('Empty model list');
             } catch (e) {
                 clearTimeout(timeoutId);
                 console.warn(`[Proxy] Moonshot fetch failed, using fallback`);
-                ids = STATIC_FALLBACKS.moonshot;
+                ids = staticModels('moonshot');
+            }
+        }
+
+        else if (providerId === 'google') {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), timeout);
+            try {
+                ids = await listGeminiModels(apiKey, controller.signal);
+                clearTimeout(timeoutId);
+                if (!ids.length) throw new Error('Empty model list');
+            } catch (e) {
+                clearTimeout(timeoutId);
+                // A page rejected by its declared size was never read; aborting closes its body.
+                controller.abort();
+                console.warn(`[Proxy] Google fetch failed, using fallback`);
+                ids = staticModels('google');
             }
         }
 
         else if (providerId === 'zhipu') {
             // Zhipu doesn't have a simple list endpoint - use static list
-            ids = STATIC_FALLBACKS.zhipu;
+            ids = staticModels('zhipu');
         }
 
         else if (providerId === 'groq') {
@@ -262,13 +228,11 @@ export default async function handler(req: Request): Promise<Response> {
                 }
                 const data = await response.json();
                 ids = extractModelIds(data);
-                // Merge with fallback
-                const merged = new Set([...ids, ...STATIC_FALLBACKS.groq]);
-                ids = Array.from(merged);
+                if (!ids.length) throw new Error('Empty model list');
             } catch (e) {
                 clearTimeout(timeoutId);
                 console.warn(`[Proxy] Groq fetch failed, using fallback`);
-                ids = STATIC_FALLBACKS.groq;
+                ids = staticModels('groq');
             }
         }
 
@@ -305,16 +269,11 @@ export default async function handler(req: Request): Promise<Response> {
                 const data = await response.json();
 
                 ids = extractModelIds(data);
-
-                // Merge with static fallback if available
-                if (STATIC_FALLBACKS[providerId]) {
-                    const merged = new Set([...ids, ...STATIC_FALLBACKS[providerId]]);
-                    ids = Array.from(merged);
-                }
+                if (!ids.length) throw new Error('Empty model list');
             } catch (e) {
                 clearTimeout(timeoutId);
                 console.warn(`[Proxy] ${providerId} fetch failed, using fallback if available`);
-                ids = STATIC_FALLBACKS[providerId] || [];
+                ids = staticModels(providerId);
             }
         }
 
@@ -325,8 +284,8 @@ export default async function handler(req: Request): Promise<Response> {
         console.error(`[Proxy Error] Provider: ${redactCredentials(providerId, [rawApiKey, apiKey])}`);
 
         // Return fallback data instead of error when possible
-        const fallback = Object.hasOwn(STATIC_FALLBACKS, providerId) ? STATIC_FALLBACKS[providerId] : undefined;
-        if (fallback && fallback.length > 0) {
+        const fallback = staticModels(providerId);
+        if (fallback.length > 0) {
             return jsonResponse({ data: sanitizeModelIds(fallback) }, corsHeaders);
         }
 

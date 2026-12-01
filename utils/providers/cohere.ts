@@ -53,7 +53,10 @@ const cohereService: ProviderService = {
         stream: true,
         temperature: settings?.temperature ?? 0.7,
         max_tokens: settings?.maxTokens ?? 2048,
-        p: settings?.topP ?? 1.0,
+        // "`p` (double, optional, default: 0.75) ... min value of `0.01`, max value of
+        // `0.99`." The race default of 1 means "no cut", so 0.99 is the closest allowed.
+        // https://docs.cohere.com/reference/chat
+        p: Math.min(0.99, Math.max(0.01, settings?.topP ?? 1.0)),
       }),
       signal,
     });

@@ -1292,6 +1292,11 @@
   min-width: 0;
 }
 
+/* The tab not shown keeps its panel mounted for aria-controls, but takes no space. */
+.race-panel[hidden] {
+  display: none;
+}
+
 /* "Line up your racers": the empty state, with the four real steps. */
 .lineup {
   display: grid;

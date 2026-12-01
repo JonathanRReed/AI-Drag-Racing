@@ -6,41 +6,14 @@ import {
 } from '../providerService';
 import { finalTokenTotal, approxTokensFromText } from '../tokens';
 import { parseSseJson } from '../sse';
-
-// Zhipu AI / GLM models - comprehensive list (Dec 2025)
-export const ZHIPU_MODELS = [
-    // GLM-4.6 Series (Latest flagship)
-    'glm-4.6',
-    'glm-4.6-thinking',
-    // GLM-4 Plus Series
-    'glm-4-plus',
-    'glm-4-plus-0828',
-    // GLM-4 Base Series
-    'glm-4',
-    'glm-4-0520',
-    'glm-4-long',
-    // GLM-4 Air (Faster, cheaper)
-    'glm-4-air',
-    'glm-4-airx',
-    // GLM-4 Flash (Fastest)
-    'glm-4-flash',
-    'glm-4-flashx',
-    // Vision Models
-    'glm-4v',
-    'glm-4v-plus',
-    // Code Models
-    'codegeex-4',
-    // Embedding Models
-    'embedding-3',
-];
+import { staticModels } from '../staticModels';
 
 const zhipuService: ProviderService = {
     providerId: 'zhipu',
 
     async getModels(_apiKey: string): Promise<string[]> {
-        // Zhipu doesn't have a simple public models endpoint like OpenAI
-        // Return comprehensive static list of available models
-        return ZHIPU_MODELS.filter(m => !m.includes('embedding')); // Filter out non-chat models
+        // Z.AI has no list endpoint this app calls, so the checked static list is it.
+        return staticModels('zhipu');
     },
 
     async *generate(
@@ -67,9 +40,12 @@ const zhipuService: ProviderService = {
                 model,
                 messages: [{ role: 'user', content: prompt }],
                 stream: true,
-                temperature: settings?.temperature ?? 0.7,
+                // temperature "must be a positive number within the range: `[0.0, 1.0]`";
+                // top_p "value range is: `[0.01, 1.0]`". The race slider goes to 2.
+                // https://docs.z.ai/api-reference/llm/chat-completion
+                temperature: Math.min(1, settings?.temperature ?? 0.7),
                 max_tokens: settings?.maxTokens ?? 4096,
-                top_p: settings?.topP ?? 1.0,
+                top_p: Math.max(0.01, settings?.topP ?? 1.0),
                 // Reasoning/thinking support for GLM-4.6-thinking
                 ...(model.includes('thinking') ? {
                     do_sample: true,

@@ -38,8 +38,9 @@ export function corsHeadersForRequest(request: Request): Record<string, string> 
   return headers;
 }
 
+/** Reads a JSON body without holding more than maxBytes. Takes a Request or an upstream Response. */
 export async function readJsonBodyWithLimit(
-  request: Request,
+  request: Pick<Request, 'headers' | 'body'>,
   maxBytes: number,
 ): Promise<{ ok: true; value: unknown } | { ok: false; error: string; status: 400 | 413 }> {
   const declaredLength = Number(request.headers.get('content-length'));

@@ -7,6 +7,18 @@ import {
   ModelSettings,
 } from '../providerService';
 import { approxTokensFromText } from '../tokens';
+import { staticModels } from '../staticModels';
+
+// Gemini 3 and later deprecate sampling fields: "Apply Gemini 3 API parameter changes:
+// Remove deprecated sampling parameters (`temperature`, `top_p`, `top_k`)".
+// https://aistudio.google.com/docs/whats-new-gemini-3.8.md?generate-content=true
+// On Gemini 4, "Out-of-range values return a `400` validation error."
+// https://aistudio.google.com/docs/whats-new-gemini-4-neon.md?generate-content=true
+// Only the Gemini 1 and 2 families get the user's values. Anything else, including
+// Gemma and names not seen yet, gets maxOutputTokens alone.
+function takesSamplingFields(model: string): boolean {
+  return /^gemini-[12](?:[.-]|$)/.test(model.replace(/^models\//, ''));
+}
 
 // Missing fields can retain earlier reports; a present invalid field cannot.
 function reportedCount(value: unknown): number | undefined {
@@ -86,13 +98,9 @@ export function geminiModelPath(model: string): string {
 const googleService: ProviderService = {
   providerId: 'google',
 
-  async getModels(apiKey: string): Promise<string[]> {
-    // Models are hardcoded for now, as fetching them can be complex.
-    return [
-      'gemini-1.5-flash-latest',
-      'gemini-1.5-pro-latest',
-      'gemini-1.0-pro',
-    ];
+  async getModels(_apiKey: string): Promise<string[]> {
+    // The picker lists live models through /api/models; this is the offline list.
+    return staticModels('google');
   },
 
   async *generate(
@@ -122,11 +130,13 @@ const googleService: ProviderService = {
       },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: settings?.temperature ?? 0.7,
-          maxOutputTokens: settings?.maxTokens ?? 2048,
-          topP: settings?.topP ?? 1.0,
-        },
+        generationConfig: takesSamplingFields(model)
+          ? {
+            temperature: settings?.temperature ?? 0.7,
+            maxOutputTokens: settings?.maxTokens ?? 2048,
+            topP: settings?.topP ?? 1.0,
+          }
+          : { maxOutputTokens: settings?.maxTokens ?? 2048 },
       }),
       signal,
     });

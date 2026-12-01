@@ -20,6 +20,12 @@ it('renders the actual query-model handoff safely while preserving router, searc
   router.query.model = ` ${raw} `;
   localStorage.setItem('openai_models', JSON.stringify([raw]));
   sessionStorage.setItem('openai_api_key', 'synthetic-test-key');
+  // The picker refreshes the cached list once. Keep that refresh in flight so the
+  // cached list is what this test sees.
+  vi.mocked(fetch).mockImplementation((url) => {
+    if (url === '/api/models') return new Promise<Response>(() => {});
+    throw new Error('No network in suggestion test');
+  });
   await act(async () => { view = mount(<Home />); });
   const banner = view.container.querySelector('.race-model-handoff')!;
   expect(banner.textContent).not.toContain('\u202e');
@@ -30,7 +36,7 @@ it('renders the actual query-model handoff safely while preserving router, searc
   const checkbox = search.closest('li')!.querySelector<HTMLInputElement>('label input[type="checkbox"]')!;
   click(checkbox);
   expect(JSON.parse(localStorage.getItem('openai_selected_models')!)).toEqual([raw]);
-  expect(fetch).not.toHaveBeenCalled();
+  expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api/models']);
   click(banner.querySelector('button')!);
   expect(router.replace).toHaveBeenCalledExactlyOnceWith('/', undefined, { shallow: true });
 });

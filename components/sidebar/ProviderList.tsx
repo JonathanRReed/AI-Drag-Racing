@@ -191,6 +191,9 @@ const ProviderList: React.FC<ProviderListProps> = ({
   // to be visible instead of leaving the picker silently missing.
   const [modelFetch, setModelFetch] = useState<Record<string, ModelFetchState>>({});
   const attemptedRef = React.useRef<Set<string>>(new Set());
+  // The latest load per provider. A new key or a cleared one moves it on, so an
+  // older response that arrives late writes nothing.
+  const loadSeqRef = React.useRef<Record<string, number>>({});
 
   React.useEffect(() => {
     if (!suggestedModel || !suggestedProvider || !isRaceableProviderId(suggestedProvider)) return;
@@ -213,9 +216,12 @@ const ProviderList: React.FC<ProviderListProps> = ({
   const loadModelsForProvider = React.useCallback(async (providerId: string, key: string) => {
     if (!SUPPORTED_FOR_STREAM.has(providerId)) return;
     attemptedRef.current.add(providerId);
+    const seq = (loadSeqRef.current[providerId] ?? 0) + 1;
+    loadSeqRef.current[providerId] = seq;
     setModelFetch(prev => ({ ...prev, [providerId]: { status: 'loading' } }));
     try {
       const list = sanitizeModelIds(await fetchModels(providerId, key));
+      if (loadSeqRef.current[providerId] !== seq) return;
       if (list.length) {
         setModelsByProvider(prev => ({ ...prev, [providerId]: list }));
         localStorage.setItem(`${providerId}_models`, JSON.stringify(list));
@@ -231,6 +237,7 @@ const ProviderList: React.FC<ProviderListProps> = ({
         [providerId]: { status: 'error', message: 'The provider accepted the key but returned no models.' },
       }));
     } catch (e) {
+      if (loadSeqRef.current[providerId] !== seq) return;
       setModelFetch(prev => ({
         ...prev,
         [providerId]: {
@@ -264,6 +271,7 @@ const ProviderList: React.FC<ProviderListProps> = ({
     localStorage.removeItem(`${providerId}_models`);
     localStorage.removeItem(`${providerId}_selected_models`);
     localStorage.removeItem(`${providerId}_model`); // backward-compat
+    loadSeqRef.current[providerId] = (loadSeqRef.current[providerId] ?? 0) + 1;
     // Update app state
     dispatch({ type: 'SET_API_KEY', payload: { providerId, apiKey: '' } });
     dispatch({ type: 'CLEAR_PROVIDER_SELECTIONS', payload: { providerId } });
@@ -305,18 +313,24 @@ const ProviderList: React.FC<ProviderListProps> = ({
       const savedMulti = localStorage.getItem(`${p.id}_selected_models`);
       const savedSingle = localStorage.getItem(`${p.id}_model`);
       let modelsToSelect: string[] = [];
+      // A saved empty list is the user having unchecked everything. Only a missing
+      // or unusable saved value falls back to the legacy single-model key.
+      let clearedByUser = false;
       try {
         if (savedMulti) {
-          modelsToSelect = sanitizeModelIds(JSON.parse(savedMulti));
+          const parsed: unknown = JSON.parse(savedMulti);
+          clearedByUser = Array.isArray(parsed) && parsed.length === 0;
+          modelsToSelect = sanitizeModelIds(parsed);
         }
       } catch { }
       const legacyModel = sanitizeModelId(savedSingle);
-      if (!modelsToSelect.length && legacyModel) modelsToSelect = [legacyModel];
+      if (!modelsToSelect.length && legacyModel && !clearedByUser) modelsToSelect = [legacyModel];
       try {
         if (savedMulti || savedSingle) {
           localStorage.setItem(`${p.id}_selected_models`, JSON.stringify(modelsToSelect));
         }
-        if (savedSingle && !legacyModel) localStorage.removeItem(`${p.id}_model`);
+        // Once migrated, the legacy value would bring back a selection the user removed.
+        if (savedSingle) localStorage.removeItem(`${p.id}_model`);
       } catch { }
       for (const m of modelsToSelect) {
         dispatch({ type: 'TOGGLE_MODEL_SELECTION', payload: { providerId: p.id, modelId: m } });
@@ -324,17 +338,19 @@ const ProviderList: React.FC<ProviderListProps> = ({
     });
   }, [dispatch]);
 
-  // When api keys change, fetch models for providers with keys (if not already loaded)
+  // When api keys change, fetch models for providers with keys. A cached list is
+  // shown at once and still refreshed once per page load, so a returning visitor
+  // sees what the provider lists today. After that one attempt, a failure waits
+  // for an explicit retry.
   React.useEffect(() => {
     PROVIDERS.forEach((p) => {
       const key = apiKeys[p.id];
       if (!key) return;
       if (!SUPPORTED_FOR_STREAM.has(p.id)) return; // only fetch for supported providers
-      if (modelsByProvider[p.id]?.length) return; // already have
-      if (attemptedRef.current.has(p.id)) return; // a failure waits for an explicit retry
+      if (attemptedRef.current.has(p.id)) return;
       void loadModelsForProvider(p.id, key);
     });
-  }, [apiKeys, modelsByProvider, SUPPORTED_FOR_STREAM, loadModelsForProvider]);
+  }, [apiKeys, SUPPORTED_FOR_STREAM, loadModelsForProvider]);
 
   const retryModelsForProvider = (providerId: string) => {
     const key = apiKeys[providerId];
@@ -357,6 +373,29 @@ const ProviderList: React.FC<ProviderListProps> = ({
     dispatch({ type: 'SET_PROVIDER_ENABLED', payload: { providerId, enabled } });
   };
 
+  // A failed load keeps its retry, also when an older list or a selection is still shown.
+  const modelFetchError = (provider: ProviderConfig) => {
+    const fetchState = modelFetch[provider.id];
+    if (fetchState?.status !== 'error') return null;
+    return (
+      <div className="px-2 py-1 text-xs text-red-400">
+        <p>
+          Could not load the model list for {provider.displayName}.{' '}
+          {fetchState.message}
+        </p>
+        <button
+          type="button"
+          onClick={() => retryModelsForProvider(provider.id)}
+          aria-label={`Retry model list for ${provider.displayName}`}
+          title={`Retry model list for ${provider.displayName}`}
+          className="mt-1 inline-flex min-h-[var(--control-h)] items-center rounded-md border border-white/10 px-3 text-xs text-gray-200 hover:border-white/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          Retry model list
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="provider-panel">
       <div className="provider-panel-header">
@@ -374,7 +413,7 @@ const ProviderList: React.FC<ProviderListProps> = ({
             />
             {/* Model selector appears when key is present and provider is supported.
                 A key that cannot list models says so instead of showing nothing. */}
-            {apiKeys[provider.id] && SUPPORTED_FOR_STREAM.has(provider.id) && (modelsByProvider[provider.id]?.length ? (
+            {apiKeys[provider.id] && SUPPORTED_FOR_STREAM.has(provider.id) && (modelsByProvider[provider.id]?.length || selectedPairs.some(pair => pair.providerId === provider.id) ? (
               <div className="provider-models">
                 <p className="eco-label mb-1">Models</p>
                 <div>
@@ -389,7 +428,15 @@ const ProviderList: React.FC<ProviderListProps> = ({
                 </div>
                 <div className="provider-model-list">
                   {(() => {
-                    const list = modelsByProvider[provider.id] || [];
+                    const catalog = modelsByProvider[provider.id] || [];
+                    // A selection the current list no longer offers still races, so it
+                    // stays on screen with its checkbox until the user removes it. It
+                    // is never written back into the cached catalog.
+                    const listedSet = new Set(catalog);
+                    const unlisted = selectedPairs
+                      .filter(pair => pair.providerId === provider.id && !listedSet.has(pair.modelId))
+                      .map(pair => pair.modelId);
+                    const list = unlisted.length ? [...unlisted, ...catalog] : catalog;
                     const q = (modelQuery[provider.id] || '').toLowerCase().trim();
                     const filtered = q ? list.filter(m => matchesModelIdentifier(m, q)) : list;
                     if (!filtered.length) {
@@ -433,6 +480,7 @@ const ProviderList: React.FC<ProviderListProps> = ({
                     <span className="text-green-400">Saved for this tab</span>
                   )}
                 </div>
+                {modelFetchError(provider)}
               </div>
             ) : modelFetch[provider.id]?.status === 'loading' ? (
               <div className="flex items-center gap-2 px-2 py-1 text-xs text-gray-400" role="status">
@@ -442,23 +490,7 @@ const ProviderList: React.FC<ProviderListProps> = ({
                 />
                 Loading models for {provider.displayName}
               </div>
-            ) : modelFetch[provider.id]?.status === 'error' ? (
-              <div className="px-2 py-1 text-xs text-red-400">
-                <p>
-                  Could not load the model list for {provider.displayName}.{' '}
-                  {(modelFetch[provider.id] as { message: string }).message}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => retryModelsForProvider(provider.id)}
-                  aria-label={`Retry model list for ${provider.displayName}`}
-                  title={`Retry model list for ${provider.displayName}`}
-                  className="mt-1 inline-flex min-h-[var(--control-h)] items-center rounded-md border border-white/10 px-3 text-xs text-gray-200 hover:border-white/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
-                >
-                  Retry model list
-                </button>
-              </div>
-            ) : null)}
+            ) : modelFetchError(provider))}
           </li>
         ))}
       </ul>
