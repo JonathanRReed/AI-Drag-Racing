@@ -324,17 +324,19 @@ const ProviderList: React.FC<ProviderListProps> = ({
     });
   }, [dispatch]);
 
-  // When api keys change, fetch models for providers with keys (if not already loaded)
+  // When api keys change, fetch models for providers with keys. A cached list is
+  // shown at once and still refreshed once per page load, so a returning visitor
+  // sees what the provider lists today. After that one attempt, a failure waits
+  // for an explicit retry.
   React.useEffect(() => {
     PROVIDERS.forEach((p) => {
       const key = apiKeys[p.id];
       if (!key) return;
       if (!SUPPORTED_FOR_STREAM.has(p.id)) return; // only fetch for supported providers
-      if (modelsByProvider[p.id]?.length) return; // already have
-      if (attemptedRef.current.has(p.id)) return; // a failure waits for an explicit retry
+      if (attemptedRef.current.has(p.id)) return;
       void loadModelsForProvider(p.id, key);
     });
-  }, [apiKeys, modelsByProvider, SUPPORTED_FOR_STREAM, loadModelsForProvider]);
+  }, [apiKeys, SUPPORTED_FOR_STREAM, loadModelsForProvider]);
 
   const retryModelsForProvider = (providerId: string) => {
     const key = apiKeys[providerId];
@@ -389,7 +391,15 @@ const ProviderList: React.FC<ProviderListProps> = ({
                 </div>
                 <div className="provider-model-list">
                   {(() => {
-                    const list = modelsByProvider[provider.id] || [];
+                    const catalog = modelsByProvider[provider.id] || [];
+                    // A selection the current list no longer offers still races, so it
+                    // stays on screen with its checkbox until the user removes it. It
+                    // is never written back into the cached catalog.
+                    const listedSet = new Set(catalog);
+                    const unlisted = selectedPairs
+                      .filter(pair => pair.providerId === provider.id && !listedSet.has(pair.modelId))
+                      .map(pair => pair.modelId);
+                    const list = unlisted.length ? [...unlisted, ...catalog] : catalog;
                     const q = (modelQuery[provider.id] || '').toLowerCase().trim();
                     const filtered = q ? list.filter(m => matchesModelIdentifier(m, q)) : list;
                     if (!filtered.length) {

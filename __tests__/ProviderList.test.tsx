@@ -50,7 +50,46 @@ describe('provider picker', () => {
     expect(listed()).toEqual(models);
     expect(JSON.parse(localStorage.getItem('openai_models')!)).toEqual(models);
     expect(JSON.parse(localStorage.getItem('openai_selected_models')!)).toEqual(selected);
-    expect(fetchModels).not.toHaveBeenCalled();
+    // A cached list is shown at once and refreshed once in the background.
+    expect(fetchModels).toHaveBeenCalledExactlyOnceWith('openai', 'synthetic-key');
+  });
+
+  it('refreshes a cached model list once per page load, then waits for a retry', async () => {
+    const dispatch = vi.fn();
+    // A returning visitor's key reaches the picker one render after the cached list.
+    view = mount(<ProviderList apiKeys={{}} dispatch={dispatch} selectedPairs={[]} />);
+    await act(async () => {
+      view.rerender(<ProviderList apiKeys={{ openai: 'synthetic-key' }} dispatch={dispatch} selectedPairs={[]} />);
+      await Promise.resolve();
+    });
+    expect(fetchModels).toHaveBeenCalledExactlyOnceWith('openai', 'synthetic-key');
+    expect(listed()).toEqual(['gpt-alpha', 'gpt-beta']);
+    await act(async () => {
+      view.rerender(<ProviderList apiKeys={{ openai: 'synthetic-key', anthropic: 'other-key' }} dispatch={dispatch} selectedPairs={[]} />);
+      await Promise.resolve();
+    });
+    expect(vi.mocked(fetchModels).mock.calls.filter(([providerId]) => providerId === 'openai')).toHaveLength(1);
+  });
+
+  it('keeps a selected model the refreshed list dropped visible and removable, outside the catalog', async () => {
+    vi.mocked(fetchModels).mockResolvedValueOnce(['gpt-gamma']);
+    localStorage.setItem('openai_selected_models', JSON.stringify(['gpt-4o-mini']));
+    const dispatch = vi.fn();
+    const selectedPairs = [{ providerId: 'openai', modelId: 'gpt-4o-mini' }];
+    view = mount(<ProviderList apiKeys={{}} dispatch={dispatch} selectedPairs={selectedPairs} />);
+    await act(async () => {
+      view.rerender(<ProviderList apiKeys={{ openai: 'synthetic-key' }} dispatch={dispatch} selectedPairs={selectedPairs} />);
+      await Promise.resolve();
+    });
+    expect(listed()).toEqual(['gpt-4o-mini', 'gpt-gamma']);
+    expect(JSON.parse(localStorage.getItem('openai_models')!)).toEqual(['gpt-gamma']);
+    const stale = modelCheckbox('OpenAI', 'gpt-4o-mini');
+    expect(stale.checked).toBe(true);
+    click(stale);
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'TOGGLE_MODEL_SELECTION', payload: { providerId: 'openai', modelId: 'gpt-4o-mini' } });
+    expect(JSON.parse(localStorage.getItem('openai_selected_models')!)).toEqual([]);
+    view.rerender(<ProviderList apiKeys={{ openai: 'synthetic-key' }} dispatch={dispatch} selectedPairs={[]} />);
+    expect(listed()).toEqual(['gpt-gamma']);
   });
 
   it.each(['not-json', 'null', JSON.stringify({ id: 'gpt-unknown' }), JSON.stringify([null, 123, '', ' padded ', 'bad\nmodel'])])(

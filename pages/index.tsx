@@ -311,6 +311,8 @@ export default function Home() {
     setAnnouncement('');
     setRaceEpoch((epoch) => epoch + 1);
     setIsDemoRace(false);
+    // Charts has no panel without a race, so the next race starts on Responses.
+    setActiveTab('results');
     dispatch({ type: 'RESET_RACE' });
   }, []);
 
@@ -351,6 +353,19 @@ export default function Home() {
     [stagedSig]
   );
   const hasRace = state.results.length > 0;
+  // Charts can only be shown once a race has results.
+  const shownTab = activeTab === 'charts' && hasRace ? 'charts' : 'results';
+  const tabRefs = useRef<Record<'results' | 'charts', HTMLButtonElement | null>>({ results: null, charts: null });
+  // WAI-ARIA tabs pattern: Left and Right move between tabs and select the one
+  // reached. Disabled Charts is skipped, so the key leaves focus where it is.
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = shownTab === 'results' ? 'charts' : 'results';
+    if (next === 'charts' && !hasRace) return;
+    setActiveTab(next);
+    tabRefs.current[next]?.focus();
+  };
   const stripLanes = hasRace ? paceLanes : stagedLanes;
   const showStage = hasRace && (state.raceState === 'racing' || state.raceState === 'finished');
   const raceBusy = state.raceState === 'countingDown' || state.raceState === 'racing';
@@ -1126,15 +1141,17 @@ export default function Home() {
 
         <div className="race-output">
           <div className="race-toolbar">
-            <div className="race-tabs" role="tablist" aria-label="Race output">
+            <div className="race-tabs" role="tablist" aria-label="Race output" onKeyDown={handleTabKeyDown}>
               <button
                 type="button"
                 role="tab"
                 id="race-tab-results"
-                aria-selected={activeTab === 'results'}
-                aria-controls={activeTab === 'results' ? 'race-panel-results' : undefined}
+                ref={(node) => { tabRefs.current.results = node; }}
+                aria-selected={shownTab === 'results'}
+                aria-controls="race-panel-results"
+                tabIndex={shownTab === 'results' ? 0 : -1}
                 onClick={() => setActiveTab('results')}
-                className={`race-tab ${activeTab === 'results' ? 'is-active' : ''}`}
+                className={`race-tab ${shownTab === 'results' ? 'is-active' : ''}`}
               >
                 Responses
               </button>
@@ -1142,10 +1159,12 @@ export default function Home() {
                 type="button"
                 role="tab"
                 id="race-tab-charts"
-                aria-selected={activeTab === 'charts'}
-                aria-controls={activeTab === 'charts' && hasRace ? 'race-panel-charts' : undefined}
+                ref={(node) => { tabRefs.current.charts = node; }}
+                aria-selected={shownTab === 'charts'}
+                aria-controls="race-panel-charts"
+                tabIndex={shownTab === 'charts' ? 0 : -1}
                 onClick={() => setActiveTab('charts')}
-                className={`race-tab ${activeTab === 'charts' ? 'is-active' : ''}`}
+                className={`race-tab ${shownTab === 'charts' ? 'is-active' : ''}`}
                 disabled={!hasRace}
                 aria-label={!hasRace ? 'Charts, available after a race' : undefined}
                 title={!hasRace ? 'Charts become available after a race' : undefined}
@@ -1158,21 +1177,21 @@ export default function Home() {
                 <button
                   onClick={() => setHideFailed((v) => !v)}
                   className="race-tool-button"
-                  disabled={activeTab !== 'results'}
+                  disabled={shownTab !== 'results'}
                 >
                   {hideFailed ? 'Show failed' : 'Hide failed'}
                 </button>
                 <button
                   onClick={() => setForce((f) => ({ version: f.version + 1, collapsed: true }))}
                   className="race-tool-button"
-                  disabled={activeTab !== 'results'}
+                  disabled={shownTab !== 'results'}
                 >
                   Collapse all
                 </button>
                 <button
                   onClick={() => setForce((f) => ({ version: f.version + 1, collapsed: false }))}
                   className="race-tool-button"
-                  disabled={activeTab !== 'results'}
+                  disabled={shownTab !== 'results'}
                 >
                   Expand all
                 </button>
@@ -1180,24 +1199,26 @@ export default function Home() {
             )}
           </div>
 
-          {activeTab === 'results' && (
-            <div id="race-panel-results" role="tabpanel" aria-labelledby="race-tab-results" className="race-panel">
-              <ResultsDisplay results={state.results} hideFailed={hideFailed} force={force} compact={showStage} stagedCount={stagedLanes.length} />
-              <RaceHistory
-                receipts={history}
-                onDelete={(id) => setHistory(deleteRaceReceipt(window.localStorage, id))}
-                onClear={() => {
-                  clearRaceHistory(window.localStorage);
-                  setHistory([]);
-                }}
-              />
-            </div>
-          )}
-          {activeTab === 'charts' && hasRace && (
-            <div id="race-panel-charts" role="tabpanel" aria-labelledby="race-tab-charts" className="race-panel">
-              <ComparisonCharts results={state.results} />
-            </div>
-          )}
+          {/* Both panel containers stay mounted so each tab's aria-controls always
+              names a real element. Only the shown panel's contents are rendered. */}
+          <div id="race-panel-results" role="tabpanel" aria-labelledby="race-tab-results" className="race-panel" hidden={shownTab !== 'results'}>
+            {shownTab === 'results' && (
+              <>
+                <ResultsDisplay results={state.results} hideFailed={hideFailed} force={force} compact={showStage} stagedCount={stagedLanes.length} />
+                <RaceHistory
+                  receipts={history}
+                  onDelete={(id) => setHistory(deleteRaceReceipt(window.localStorage, id))}
+                  onClear={() => {
+                    clearRaceHistory(window.localStorage);
+                    setHistory([]);
+                  }}
+                />
+              </>
+            )}
+          </div>
+          <div id="race-panel-charts" role="tabpanel" aria-labelledby="race-tab-charts" className="race-panel" hidden={shownTab !== 'charts'}>
+            {shownTab === 'charts' && <ComparisonCharts results={state.results} />}
+          </div>
         </div>
 
         <section className="race-notes" aria-labelledby="race-notes-heading">
