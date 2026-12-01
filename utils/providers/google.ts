@@ -69,6 +69,20 @@ async function* streamGoogleResponse(
 
 }
 
+// The model name becomes part of the request path, so it has to be one plain
+// path segment. Anything else (`../`, `?`, `#`, `%2e`) could point the request
+// at a different Google API method with the caller's key attached.
+const GEMINI_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+// Gemini expects the path segment to include the 'models/' prefix
+export function geminiModelPath(model: string): string {
+  const id = model.startsWith('models/') ? model.slice('models/'.length) : model;
+  if (!GEMINI_MODEL_ID.test(id) || id.includes('..')) {
+    throw new Error('Invalid Gemini model name');
+  }
+  return `models/${id}`;
+}
+
 const googleService: ProviderService = {
   providerId: 'google',
 
@@ -96,11 +110,10 @@ const googleService: ProviderService = {
     let generatedText = '';
 
     // Use alt=sse and send API key via header per docs
-    // Gemini expects the path segment to include the 'models/' prefix
-    const modelPath = model.startsWith('models/') ? model : `models/${model}`;
-    const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}:streamGenerateContent?alt=sse`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/${geminiModelPath(model)}:streamGenerateContent?alt=sse`;
 
     const response = await fetch(url, {
+      redirect: 'manual',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

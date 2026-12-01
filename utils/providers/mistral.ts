@@ -14,6 +14,7 @@ const mistralService: ProviderService = {
 
   async getModels(apiKey: string): Promise<string[]> {
     const res = await fetch('https://api.mistral.ai/v1/models', {
+      redirect: 'manual',
       headers: { Authorization: `Bearer ${apiKey}` },
     });
     if (!res.ok) throw new Error('Failed to fetch Mistral models');
@@ -35,6 +36,7 @@ const mistralService: ProviderService = {
     let generatedText = '';
 
     const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
+      redirect: 'manual',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

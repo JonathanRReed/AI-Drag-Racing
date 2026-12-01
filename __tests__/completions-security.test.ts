@@ -2,9 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import handler from '../pages/api/providers/[providerId]/completions';
 import { registerProviderService } from '../utils/providerService';
 
+const origin = 'https://ai-dragrace.jonathanrreed.com';
+
 function request(providerId = 'openai', apiKey = 'abc') {
   return new Request(`https://ai-dragrace.jonathanrreed.com/api/providers/${providerId}/completions`, {
     method: 'POST',
+    headers: { origin },
     body: JSON.stringify({ prompt: 'hello', model: 'synthetic-model', apiKey }),
   });
 }
@@ -38,13 +41,14 @@ describe('completion stream credential boundaries', () => {
 
   it.each([
     { name: 'disallowed origin', status: 403, path: 'openai', body: '{}', headers: { origin: 'https://untrusted.example' }, error: 'Origin not allowed' },
-    { name: 'invalid provider path', status: 400, path: '', body: '{}', headers: {}, error: 'Invalid provider ID' },
-    { name: 'missing body', status: 400, path: 'openai', body: undefined, headers: {}, error: 'Request body is required' },
-    { name: 'malformed JSON', status: 400, path: 'openai', body: '{', headers: {}, error: 'Invalid JSON body' },
-    { name: 'invalid request fields', status: 400, path: 'openai', body: '{}', headers: {}, error: 'Missing prompt, model, or API key' },
-    { name: 'declared oversized body', status: 413, path: 'openai', body: '{}', headers: { 'content-length': '131073' }, error: 'Request body exceeds the 131,072 byte limit' },
-    { name: 'streamed oversized body', status: 413, path: 'openai', body: 'x'.repeat(131073), headers: {}, error: 'Request body exceeds the 131,072 byte limit' },
-    { name: 'unsupported provider', status: 404, path: 'unsupported-provider', body: JSON.stringify({ prompt: 'hello', model: 'synthetic-model', apiKey: 'synthetic-key' }), headers: {}, error: "Provider 'unsupported-provider' not found" },
+    { name: 'missing origin', status: 403, path: 'openai', body: JSON.stringify({ prompt: 'hello', model: 'synthetic-model', apiKey: 'synthetic-key' }), headers: {}, error: 'Origin not allowed' },
+    { name: 'invalid provider path', status: 400, path: '', body: '{}', headers: { origin }, error: 'Invalid provider ID' },
+    { name: 'missing body', status: 400, path: 'openai', body: undefined, headers: { origin }, error: 'Request body is required' },
+    { name: 'malformed JSON', status: 400, path: 'openai', body: '{', headers: { origin }, error: 'Invalid JSON body' },
+    { name: 'invalid request fields', status: 400, path: 'openai', body: '{}', headers: { origin }, error: 'Missing prompt, model, or API key' },
+    { name: 'declared oversized body', status: 413, path: 'openai', body: '{}', headers: { origin, 'content-length': '131073' }, error: 'Request body exceeds the 131,072 byte limit' },
+    { name: 'streamed oversized body', status: 413, path: 'openai', body: 'x'.repeat(131073), headers: { origin }, error: 'Request body exceeds the 131,072 byte limit' },
+    { name: 'unsupported provider', status: 404, path: 'unsupported-provider', body: JSON.stringify({ prompt: 'hello', model: 'synthetic-model', apiKey: 'synthetic-key' }), headers: { origin }, error: "Provider 'unsupported-provider' not found" },
   ])('keeps nosniff and response semantics for $name ($status)', async ({ status, path, body, headers, error }) => {
     const upstream = vi.fn(() => { throw new Error('Unexpected provider call'); });
     vi.stubGlobal('fetch', upstream);
@@ -55,7 +59,8 @@ describe('completion stream credential boundaries', () => {
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(response.headers.get('content-type')).toBe('application/json');
     expect(response.headers.get('vary')).toBe('Origin');
-    expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    // Only a request from the site itself gets its origin echoed back.
+    expect(response.headers.get('access-control-allow-origin')).toBe(status === 403 ? null : origin);
     expect(await response.json()).toEqual({ error });
     expect(upstream).not.toHaveBeenCalled();
   });

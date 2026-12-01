@@ -30,6 +30,7 @@ const openRouterService: ProviderService = {
     let generatedText = '';
 
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      redirect: 'manual',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

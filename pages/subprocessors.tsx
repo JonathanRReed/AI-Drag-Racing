@@ -37,7 +37,7 @@ export default function Subprocessors() {
                 'Hosting, API routing, local key storage, and 30-day share links for AI Drag Racing.',
               url: 'https://ai-dragrace.jonathanrreed.com/subprocessors',
               datePublished: '2026-06-19',
-              dateModified: '2026-08-04',
+              dateModified: '2026-11-30',
               author: AUTHOR_REF,
             }),
           }}
@@ -65,6 +65,11 @@ export default function Subprocessors() {
             doesn&apos;t make any third-party requests to load them.
           </p>
           <p>
+            The site does load Cloudflare Web Analytics, a script from static.cloudflareinsights.com that counts page
+            views without cookies. It reports the page address, referrer, and load timings to Cloudflare. Prompts,
+            responses, and API keys aren&apos;t part of that.
+          </p>
+          <p>
             When you run a race against an external provider, that provider handles the prompt, model settings,
             streamed response, usage data, and billing under your own account terms with them.
           </p>
@@ -83,7 +88,7 @@ export default function Subprocessors() {
             </a>.
           </p>
           <p className="doc-meta">
-            Last updated <time dateTime="2026-09-07">September 7, 2026</time>.
+            Last updated <time dateTime="2026-11-30">November 30, 2026</time>.
           </p>
         </article>
       </main>

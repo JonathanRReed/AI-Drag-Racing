@@ -53,6 +53,14 @@ API keys live in tab-scoped `sessionStorage`. The app sends them through its Clo
 
 Model and provider selections persist in `localStorage`. No API keys are hard-coded in the repository.
 
+## What the edge routes allow
+
+The `/api` routes serve this site's own pages. Two of them relay a request that carries your key to a provider, and the third returns a fixed list of Bedrock model names. They hold no provider keys, so the server never adds a credential of its own. A made-up key still costs one request to the provider, and the caller gets back what that provider gives anyone without an account: a rejection, or a public list of model names. Requests only go to the provider hosts fixed in the code, never to a URL the caller supplies, and a redirect from a provider is treated as an error.
+
+A POST has to carry this site's `Origin`, which keeps other websites and header-less scripts off the routes. A script can forge that header, so it isn't authentication.
+
+There is no rate limit in the code. Cloudflare Pages has no rate limiting binding, and a counter kept in the worker's memory was tried on a preview deployment. It caught requests that reused one connection and missed the rest: seventy requests on fresh connections all got through. The limit belongs in a Cloudflare rate limiting rule on `/api/`. That rule only covers the custom domain, so the `pages.dev` hostnames need closing off as well.
+
 ## Add a provider
 
 Implement a `ProviderService`, register the provider and its `PROVIDERS` configuration, then add an `/api/providers/{id}/completions` route.
