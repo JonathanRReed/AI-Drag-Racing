@@ -2,7 +2,7 @@
 
 export const config = { runtime: 'edge' };
 
-import { getProviderService } from '../../../../utils/providerService';
+import { getProviderService, type ModelSettings } from '../../../../utils/providerService';
 import {
   boundedNumber,
   corsHeadersForRequest,
@@ -72,14 +72,16 @@ export default async function handler(req: Request): Promise<Response> {
   }
   const { prompt, model, apiKey, settings } = validation.value;
 
+  // Compare the value itself. String() throws on a JSON object such as
+  // {"toString": 1}, and turns ["high"] into a match that is not a string.
+  const effort = settings.reasoningEffort;
+
   // Extract model settings with defaults
-  const modelSettings = {
+  const modelSettings: ModelSettings = {
     temperature: boundedNumber(settings.temperature, 0.7, 0, 2),
     maxTokens: Math.round(boundedNumber(settings.maxTokens, 2048, 1, 32768)),
     topP: boundedNumber(settings.topP, 1, 0, 1),
-    reasoningEffort: ['low', 'medium', 'high'].includes(String(settings.reasoningEffort))
-      ? settings.reasoningEffort as 'low' | 'medium' | 'high'
-      : undefined,
+    reasoningEffort: effort === 'low' || effort === 'medium' || effort === 'high' ? effort : undefined,
   };
 
   const providerService = getProviderService(providerId);

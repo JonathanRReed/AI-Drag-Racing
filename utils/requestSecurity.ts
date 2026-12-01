@@ -6,7 +6,11 @@ function isLoopback(hostname: string): boolean {
 
 export function isAllowedRequestOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
-  if (!origin) return true;
+  // Browsers send Origin on every POST, same-origin included, so a POST
+  // without one did not come from this site's pages. A script can still forge
+  // the header. This check keeps other websites and header-less clients off
+  // the routes; it is not authentication.
+  if (!origin) return request.method !== 'POST';
 
   try {
     const requestUrl = new URL(request.url);

@@ -40,7 +40,7 @@ describe('native Pages artifact', () => {
     } });
     const upstream = vi.fn(async () => new Response(body));
     vi.stubGlobal('fetch', upstream);
-    const req = new Request('https://app.example/api/providers/openai/completions', { method: 'POST', body: JSON.stringify({ prompt: 'fixture', model: 'fixture-model', apiKey: 'synthetic-test-key' }) });
+    const req = new Request('https://app.example/api/providers/openai/completions', { method: 'POST', headers: { origin: 'https://app.example' }, body: JSON.stringify({ prompt: 'fixture', model: 'fixture-model', apiKey: 'synthetic-test-key' }) });
     Object.defineProperty(req, 'cf', { value: { colo: 'FIXTURE' } });
     const assets = { ASSETS: { fetch: vi.fn(async () => new Response('asset')) } };
     const response = await worker.default.fetch(req, assets);

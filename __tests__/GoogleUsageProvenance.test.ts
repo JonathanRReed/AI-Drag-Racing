@@ -13,7 +13,8 @@ async function generate(usageEvents: unknown[]) {
   })}\n\n`).join('');
   vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } })));
   const response = await handler(new Request('https://synthetic.invalid/api/providers/google/completions', {
-    method: 'POST', body: JSON.stringify({ prompt: 'fixture prompt', model: 'fixture-model', apiKey: 'synthetic-test-value' }),
+    method: 'POST', headers: { origin: 'https://synthetic.invalid' },
+    body: JSON.stringify({ prompt: 'fixture prompt', model: 'fixture-model', apiKey: 'synthetic-test-value' }),
   }));
   const events: CompletionResult[] = [];
   for await (const event of parseSseJson<CompletionResult>(response, 'synthetic')) events.push(event);

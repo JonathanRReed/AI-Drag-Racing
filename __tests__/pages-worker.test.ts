@@ -1,11 +1,18 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker, { apiRoutes } from '../worker/index';
 import { registerProviderService } from '../utils/providerService';
+import { resetRateLimits } from '../utils/rateLimit';
 
 const origin = 'https://ai-dragrace.jonathanrreed.com';
 const apiPaths = ['/api/models', '/api/bedrock-models', '/api/providers/openai/completions'];
 const env = () => ({ ASSETS: { fetch: vi.fn(async (req: Request) => new Response(['GET', 'HEAD'].includes(req.method) ? '<h1>Not found</h1>' : null, { status: ['GET', 'HEAD'].includes(req.method) ? 404 : 405, headers: { 'Content-Type': 'text/html' } })) } });
-const request = (path: string, method = 'POST', options: RequestInit = {}) => new Request(`${origin}${path}`, { method, ...options });
+// The site's own pages always send Origin with a POST, and the routes now
+// refuse a POST without one, so the helper sends it unless a test sets its own.
+const request = (path: string, method = 'POST', options: RequestInit = {}) => {
+  const headers = new Headers(options.headers);
+  if (method === 'POST' && !headers.has('origin')) headers.set('origin', origin);
+  return new Request(`${origin}${path}`, { method, ...options, headers });
+};
 const body = (apiKey = 'synthetic-key') => JSON.stringify({ prompt: 'hello', model: 'synthetic-model', apiKey });
 const decode = (value: Uint8Array) => JSON.parse(new TextDecoder().decode(value).trim().slice(6));
 function deferred() {
@@ -14,6 +21,9 @@ function deferred() {
   return { promise, resolve };
 }
 
+// Every request here comes from the same header-less client, so start each
+// test with an empty limiter instead of sharing one count across the file.
+beforeEach(() => resetRateLimits());
 afterEach(() => vi.unstubAllGlobals());
 
 describe('native Pages routing contract', () => {

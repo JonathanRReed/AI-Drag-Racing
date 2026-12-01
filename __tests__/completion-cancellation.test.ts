@@ -39,6 +39,7 @@ function installProvider(generate: ProviderService['generate']) {
 function request(providerId: string, signal?: AbortSignal) {
   return new Request(`https://ai-dragrace.jonathanrreed.com/api/providers/${providerId}/completions`, {
     method: 'POST', signal,
+    headers: { origin: 'https://ai-dragrace.jonathanrreed.com' },
     body: JSON.stringify({ prompt: 'hello', model: 'fixture-model', apiKey: 'fixture-key' }),
   });
 }

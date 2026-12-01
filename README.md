@@ -53,6 +53,12 @@ API keys live in tab-scoped `sessionStorage`. The app sends them through its Clo
 
 Model and provider selections persist in `localStorage`. No API keys are hard-coded in the repository.
 
+## What the edge routes allow
+
+The three `/api` routes are a relay for this site's own pages. They hold no provider keys, so a request without your key gets nothing from any provider. Requests only go to the provider hosts fixed in the code, never to a URL the caller supplies.
+
+A POST has to carry this site's `Origin`, which keeps other websites and header-less scripts off the routes. A script can forge that header, so it isn't authentication. Each client is also limited to 120 race requests and 60 model-list requests a minute. That count lives in the worker's memory, so each Cloudflare location counts on its own and the count resets when Cloudflare recycles the worker. Treat it as a speed bump. A hard limit belongs in a Cloudflare rate limiting rule on `/api/`.
+
 ## Add a provider
 
 Implement a `ProviderService`, register the provider and its `PROVIDERS` configuration, then add an `/api/providers/{id}/completions` route.
