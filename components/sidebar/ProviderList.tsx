@@ -313,13 +313,18 @@ const ProviderList: React.FC<ProviderListProps> = ({
       const savedMulti = localStorage.getItem(`${p.id}_selected_models`);
       const savedSingle = localStorage.getItem(`${p.id}_model`);
       let modelsToSelect: string[] = [];
+      // A saved empty list is the user having unchecked everything. Only a missing
+      // or unusable saved value falls back to the legacy single-model key.
+      let clearedByUser = false;
       try {
         if (savedMulti) {
-          modelsToSelect = sanitizeModelIds(JSON.parse(savedMulti));
+          const parsed: unknown = JSON.parse(savedMulti);
+          clearedByUser = Array.isArray(parsed) && parsed.length === 0;
+          modelsToSelect = sanitizeModelIds(parsed);
         }
       } catch { }
       const legacyModel = sanitizeModelId(savedSingle);
-      if (!modelsToSelect.length && legacyModel) modelsToSelect = [legacyModel];
+      if (!modelsToSelect.length && legacyModel && !clearedByUser) modelsToSelect = [legacyModel];
       try {
         if (savedMulti || savedSingle) {
           localStorage.setItem(`${p.id}_selected_models`, JSON.stringify(modelsToSelect));

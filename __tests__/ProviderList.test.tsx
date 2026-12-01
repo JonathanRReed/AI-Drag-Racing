@@ -133,6 +133,17 @@ describe('provider picker', () => {
     },
   );
 
+  it('treats a saved empty selection as the user\'s choice and does not bring the legacy model back', () => {
+    // An earlier build could leave the legacy value behind after the last model was unchecked.
+    localStorage.setItem('openai_selected_models', '[]');
+    localStorage.setItem('openai_model', 'gpt-legacy');
+    const dispatch = vi.fn();
+    view = mount(<ProviderList apiKeys={{}} dispatch={dispatch} selectedPairs={[]} />);
+    expect(restored(dispatch)).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('openai_selected_models')!)).toEqual([]);
+    expect(localStorage.getItem('openai_model')).toBeNull();
+  });
+
   it('removes a migrated legacy selection, so unchecking it stays unchecked after a reload', () => {
     localStorage.setItem('openai_model', 'gpt-legacy');
     const dispatch = vi.fn();

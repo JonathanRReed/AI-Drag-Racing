@@ -64,14 +64,20 @@ describe('a live model listing is shown as it is', () => {
 describe('the OpenAI picker filter', () => {
   it('keeps the models OpenAI documents for Chat Completions with text out, and unknown families', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ data: [
-      'chat-latest', 'gpt-6.2-sol', 'gpt-4.1-mini', 'o3', 'gpt-audio-1.5', 'gpt-6-cyber', 'some-new-family-1',
+      'chat-latest', 'gpt-6.2-sol', 'gpt-4.1-mini', 'o3', 'gpt-audio-1.5', 'some-new-family-1',
+      // A fine-tune is judged by its base model, not by words in its custom suffix.
+      'ft:gpt-4.1-mini-2025-04-14:acme:image-reasoning:7p4lURel',
       'gpt-image-2.6-flare', 'gpt-realtime-2.1', 'gpt-live-1', 'gpt-transcribe', 'gpt-realtime-whisper',
       'text-embedding-3-large', 'omni-moderation-latest',
       // Speech API only, and Responses API only.
       'gpt-4o-mini-tts', 'gpt-5.5-pro', 'o3-pro', 'gpt-5.5-pro-2026-04-23', 'gpt-5.3-codex', 'o3-deep-research', 'gpt-oss-120b', 'gpt-5.6-cyber',
+      // Listed as ResponsesOnlyModel in the Responses API reference.
+      'gpt-6-cyber', 'gpt-6.2-sol-healthcare', 'gpt-6.2-astra-healthcare', 'gpt-6.2-astra-law', 'gpt-rosalind-research', 'gpt-6-rosalind',
+      'ft:gpt-5.3-codex:acme:plain:7p4lURel',
     ] })));
     expect(await fetchOpenAIModels('synthetic-key')).toEqual([
-      'chat-latest', 'gpt-6.2-sol', 'gpt-4.1-mini', 'o3', 'gpt-audio-1.5', 'gpt-6-cyber', 'some-new-family-1',
+      'chat-latest', 'gpt-6.2-sol', 'gpt-4.1-mini', 'o3', 'gpt-audio-1.5', 'some-new-family-1',
+      'ft:gpt-4.1-mini-2025-04-14:acme:image-reasoning:7p4lURel',
     ]);
   });
 

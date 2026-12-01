@@ -60,15 +60,25 @@ async function fetchViaProxy(providerId: string, apiKey: string): Promise<string
 //   https://developers.openai.com/api/docs/models/all
 // gpt-audio-* stays: "Input modalities: text, audio", "Output modalities: text,
 // audio", Chat Completions "Supported" (https://developers.openai.com/api/docs/models/gpt-audio-1.5).
-// So does gpt-6-cyber, which supports Chat Completions
-// (https://developers.openai.com/api/docs/models/gpt-6-cyber). Any family not
-// named here is kept: a lane that errors is visible and removable, a hidden model is not.
-const OPENAI_NOT_CHAT_TEXT = /-pro(?:-|$)|codex|deep-research|computer-use|^gpt-oss-|^gpt-5(?:\.\d+)?-cyber|^gpt-daybreak-|realtime|^gpt-live|tts|transcribe|whisper|image|^dall-e|^sora|embedding|moderation|^(?:davinci|babbage)-/;
+// The Responses API reference also lists the cyber, healthcare, law and Rosalind
+// configurations as `ResponsesOnlyModel` (gpt-6-cyber, gpt-6.2-sol-healthcare,
+// gpt-6.2-astra-law, gpt-rosalind-research, gpt-6-rosalind):
+// https://developers.openai.com/api/reference/resources/responses/methods/create
+// Any family not named here is kept: a lane that errors is visible and removable,
+// a hidden model is not.
+const OPENAI_NOT_CHAT_TEXT = /-pro(?:-|$)|codex|deep-research|computer-use|^gpt-oss-|-cyber(?:-|$)|-healthcare(?:-|$)|-law(?:-|$)|rosalind|^gpt-daybreak-|realtime|^gpt-live|tts|transcribe|whisper|image|^dall-e|^sora|embedding|moderation|^(?:davinci|babbage)-/;
+
+// A fine-tuned model is named ft:<base model>:<org>:<suffix>:<id>. Only the base
+// model decides the endpoint, so words in the custom suffix are not checked.
+// https://developers.openai.com/api/reference/resources/fine_tuning/subresources/jobs/methods/create
+function openAIBaseModel(id: string): string {
+  return id.startsWith('ft:') ? id.split(':')[1] || id : id;
+}
 
 export async function fetchOpenAIModels(apiKey: string): Promise<string[]> {
   try {
     const models = await fetchViaProxy('openai', apiKey);
-    const chat = models.filter(id => !OPENAI_NOT_CHAT_TEXT.test(id));
+    const chat = models.filter(id => !OPENAI_NOT_CHAT_TEXT.test(openAIBaseModel(id)));
     // A key that lists nothing raceable still gets a picker to choose from.
     return chat.length ? chat : staticModels('openai');
   } catch (e) {
