@@ -1,5 +1,3 @@
-// pages/api/providers/[providerId]/completions.ts
-
 export const config = { runtime: 'edge' };
 
 import { getProviderService, type ModelSettings } from '../../../../utils/providerService';
@@ -76,7 +74,6 @@ export default async function handler(req: Request): Promise<Response> {
   // {"toString": 1}, and turns ["high"] into a match that is not a string.
   const effort = settings.reasoningEffort;
 
-  // Extract model settings with defaults
   const modelSettings: ModelSettings = {
     temperature: boundedNumber(settings.temperature, 0.7, 0, 2),
     maxTokens: Math.round(boundedNumber(settings.maxTokens, 2048, 1, 32768)),
@@ -160,7 +157,6 @@ export default async function handler(req: Request): Promise<Response> {
         if (aborted) break;
       }
     } catch (error) {
-      // Emit error to client unless already aborted
       if (!aborted) {
         const message = redactCredentials(error, apiKey);
         try { await writeEvent({ type: 'error', message }); } catch {}

@@ -1,5 +1,3 @@
-// utils/providers/cerebras.ts
-
 import {
   ProviderService,
   CompletionResult,

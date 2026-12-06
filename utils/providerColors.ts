@@ -20,21 +20,21 @@ export interface ProviderColor {
 // Hand-tuned, mutually-distinct palette (no purple/violet/indigo).
 const PROVIDER_SOLIDS: Record<string, string> = {
   openai: '#12D7C6', // teal
-  anthropic: '#F2A35E', // clay / tan
+  anthropic: '#F2A35E',
   google: '#4F9DF9', // blue
-  groq: '#FF6F5E', // coral
-  fireworks: '#FF4FA3', // hot pink
+  groq: '#FF6F5E',
+  fireworks: '#FF4FA3',
   together: '#2BD4A0', // jade
   azure: '#59C2F7', // sky
   openrouter: '#9AA4B2', // slate
-  bedrock: '#FF9F40', // orange
-  cohere: '#EC74C9', // orchid pink
-  mistral: '#FBBF24', // amber
+  bedrock: '#FF9F40',
+  cohere: '#EC74C9',
+  mistral: '#FBBF24',
   perplexity: '#22D3EE', // cyan
-  xai: '#E6E8EB', // near-white
+  xai: '#E6E8EB',
   deepseek: '#6E8BFF', // cornflower blue
-  ai21: '#B6E84F', // lime
-  cerebras: '#FF7A45', // burnt orange
+  ai21: '#B6E84F',
+  cerebras: '#FF7A45',
   moonshot: '#7FE0C0', // mint
   zhipu: '#5BD66E', // green
 };

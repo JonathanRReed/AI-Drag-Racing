@@ -1,5 +1,3 @@
-// utils/providers/bedrock.ts
-
 import {
   ProviderService,
   CompletionResult,

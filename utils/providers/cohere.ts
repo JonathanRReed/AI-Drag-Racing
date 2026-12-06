@@ -1,5 +1,3 @@
-// utils/providers/cohere.ts
-
 import {
   ProviderService,
   CompletionResult,

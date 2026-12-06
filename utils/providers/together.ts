@@ -1,5 +1,3 @@
-// utils/providers/together.ts
-
 import {
   ProviderService,
   CompletionResult,

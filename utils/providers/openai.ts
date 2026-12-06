@@ -1,5 +1,3 @@
-// utils/providers/openai.ts
-
 import {
   ProviderService,
   CompletionResult,

@@ -1,6 +1,5 @@
 import ModelIdentifier from '../ModelIdentifier';
 import { modelIdentifierText } from '../../utils/modelIdentifier';
-// components/sidebar/RaceSettings.tsx
 import React, { useState } from 'react';
 import GlassCard from '../layout/GlassCard';
 
@@ -13,21 +12,16 @@ export interface ModelSettings {
   reasoningEffort?: 'low' | 'medium' | 'high';
 }
 
-// Helper to detect if a model supports reasoning effort
 function isReasoningModel(modelId: string): boolean {
   const id = modelId.toLowerCase();
   return (
-    // OpenAI reasoning models
     id.startsWith('o1') ||
     id.startsWith('o3') ||
     id.includes('gpt-5') ||
-    // Kimi/Moonshot reasoning models
     id.includes('k2') ||
     id.includes('kimi-k2') ||
     id.includes('kimi-2') ||
-    // GLM thinking models
     id.includes('glm-4.6-thinking') ||
-    // Generic patterns
     id.includes('thinking') ||
     id.includes('reasoning') ||
     id.includes('reflect')
@@ -36,7 +30,7 @@ function isReasoningModel(modelId: string): boolean {
 
 export interface RaceConfig {
   mode: RaceMode;
-  tokenLimit?: number; // for token_limit mode
+  tokenLimit?: number;
   timeLimit?: number; // for time_limit mode (seconds)
   modelSettings: ModelSettings;
   excludedReasoningModels?: string[]; // IDs of models that opted out of reasoning effort
@@ -110,7 +104,6 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
 
   return (
     <GlassCard className="p-3">
-      {/* Header */}
       <button
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
@@ -142,10 +135,8 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
         </svg>
       </button>
 
-      {/* Expanded content */}
       {expanded && (
         <div id="race-settings-content" className="mt-4 space-y-4">
-          {/* Race Mode Selection */}
           <div>
             <p id="race-mode-label" className="eco-label mb-2">
               Race mode
@@ -184,7 +175,6 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
 
           {config.mode === 'token_limit' && <p className="text-xs text-[var(--text-muted)]">Content chunks are stream events, not tokenizer tokens. Chunk sizes vary by provider.</p>}
 
-          {/* Mode-specific settings */}
           {config.mode === 'token_limit' && (
             <div>
               <label htmlFor="race-token-limit" className="eco-label mb-2">
@@ -233,13 +223,11 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
             </div>
           )}
 
-          {/* Divider */}
           <div className="border-t border-white/10 pt-4">
             <p className="eco-label mb-3">
               Model parameters
             </p>
 
-            {/* Temperature */}
             <div className="mb-3">
               <div className="flex items-center justify-between mb-1">
                 <label htmlFor="race-temperature" className="text-xs text-[var(--text)]">Temperature</label>
@@ -264,7 +252,6 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
               </div>
             </div>
 
-            {/* Max Tokens */}
             <div className="mb-3">
               <div className="flex items-center justify-between mb-1">
                 <label htmlFor="race-max-tokens" className="text-xs text-[var(--text)]">Max tokens</label>
@@ -289,7 +276,6 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
               </div>
             </div>
 
-            {/* Top P */}
             <div className="mb-4">
               <div className="flex items-center justify-between mb-1">
                 <label htmlFor="race-top-p" className="text-xs text-[var(--text)]">Top P</label>
@@ -314,7 +300,6 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
               </div>
             </div>
 
-            {/* Reasoning Effort */}
             <div className="space-y-3">
               <div>
                 <p id="reasoning-effort-label" className="eco-label mb-2">
@@ -370,7 +355,6 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
                 </div>
               </div>
 
-              {/* Model Selective Toggle */}
               {selectedPairs && selectedPairs.length > 0 && (() => {
                 const reasoningModels = selectedPairs.filter(p => isReasoningModel(p.modelId));
                 if (reasoningModels.length === 0) return null;
@@ -436,7 +420,6 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
                 );
               })()}
 
-              {/* Info about supported models */}
               {(!selectedPairs || selectedPairs.filter(p => isReasoningModel(p.modelId)).length === 0) && (
                 <div className="flex items-start gap-2 p-2 rounded-lg bg-white/[0.02] border border-white/5">
                   <svg viewBox="0 0 24 24" className="w-4 h-4 text-[var(--text-subtle)] shrink-0 mt-0.5" fill="none" stroke="currentColor" strokeWidth="2">

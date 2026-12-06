@@ -1,6 +1,5 @@
 import ModelIdentifier from '../ModelIdentifier';
 import { matchesModelIdentifier, modelIdentifierText } from '../../utils/modelIdentifier';
-// components/sidebar/ProviderList.tsx
 import React, { useState, useMemo } from 'react';
 import {
   PROVIDERS,
@@ -14,7 +13,6 @@ import { sanitizeModelId, sanitizeModelIds } from '../../utils/requestSecurity';
 import { providerSlugs } from '../../utils/providerIcons';
 import ApiKeyModal from './ApiKeyModal';
 
-// Icons
 const CheckIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="provider-check" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>;
 
 
@@ -29,7 +27,6 @@ interface ProviderListItemProps {
 // the fallback chain no longer tries names that were always 404s.
 const ICON_SVG = (slug: string) => `/provider-icons/${slug}.svg`;
 
-// Generic icon component that attempts multiple sources in order
 const IconImg: React.FC<{
   slugs: readonly string[];
   className?: string;
@@ -159,7 +156,6 @@ function brandSlugsForModel(providerId: string, modelId: string): readonly strin
     if (vendor.includes('firework')) return BRAND_SLUGS.fireworks;
     return undefined;
   }
-  // Provider-specific heuristics
   if (providerId === 'google' || id.startsWith('gemini')) return BRAND_SLUGS.gemini;
   if (providerId === 'anthropic' || id.startsWith('claude')) return BRAND_SLUGS.anthropic;
   if (providerId === 'openai' || id.startsWith('gpt') || id.includes('o1') || id.includes('4o')) return BRAND_SLUGS.openai;
@@ -256,23 +252,19 @@ const ProviderList: React.FC<ProviderListProps> = ({
       });
       // Keys last only for this tab. They are never written to persistent storage.
       sessionStorage.setItem(`${modalOpenFor.id}_api_key`, apiKey);
-      // Fetch models after saving key
       void loadModelsForProvider(modalOpenFor.id, apiKey);
-      // Flash Saved ✓
       setSavedFlash(prev => ({ ...prev, [modalOpenFor.id]: true }));
       setTimeout(() => setSavedFlash(prev => ({ ...prev, [modalOpenFor!.id]: false })), 1800);
     }
   };
 
   const handleClearKey = React.useCallback((providerId: string) => {
-    // Clear the tab-scoped key and non-secret local preferences.
     sessionStorage.removeItem(`${providerId}_api_key`);
     localStorage.removeItem(`${providerId}_api_key`);
     localStorage.removeItem(`${providerId}_models`);
     localStorage.removeItem(`${providerId}_selected_models`);
     localStorage.removeItem(`${providerId}_model`); // backward-compat
     loadSeqRef.current[providerId] = (loadSeqRef.current[providerId] ?? 0) + 1;
-    // Update app state
     dispatch({ type: 'SET_API_KEY', payload: { providerId, apiKey: '' } });
     dispatch({ type: 'CLEAR_PROVIDER_SELECTIONS', payload: { providerId } });
     setModelsByProvider(prev => ({ ...prev, [providerId]: [] }));
@@ -295,12 +287,10 @@ const ProviderList: React.FC<ProviderListProps> = ({
       if (savedKey) {
         dispatch({ type: 'SET_API_KEY', payload: { providerId: p.id, apiKey: savedKey } });
       }
-      // Enabled toggle
       const enabledStr = localStorage.getItem(`${p.id}_enabled`);
       const enabled = enabledStr === null ? true : enabledStr === 'true';
       setEnabledByProvider(prev => ({ ...prev, [p.id]: enabled }));
       dispatch({ type: 'SET_PROVIDER_ENABLED', payload: { providerId: p.id, enabled } });
-      // Load cached models if present
       const cachedModels = localStorage.getItem(`${p.id}_models`);
       if (cachedModels) {
         try {
@@ -346,7 +336,7 @@ const ProviderList: React.FC<ProviderListProps> = ({
     PROVIDERS.forEach((p) => {
       const key = apiKeys[p.id];
       if (!key) return;
-      if (!SUPPORTED_FOR_STREAM.has(p.id)) return; // only fetch for supported providers
+      if (!SUPPORTED_FOR_STREAM.has(p.id)) return;
       if (attemptedRef.current.has(p.id)) return;
       void loadModelsForProvider(p.id, key);
     });
@@ -360,7 +350,6 @@ const ProviderList: React.FC<ProviderListProps> = ({
   };
 
   const handleToggleModel = (providerId: string, modelId: string, checked: boolean) => {
-    // Compute next selection list for persistence
     const current = selectedPairs.filter(p => p.providerId === providerId).map(p => p.modelId);
     const next = checked ? Array.from(new Set([...current, modelId])) : current.filter(m => m !== modelId);
     localStorage.setItem(`${providerId}_selected_models`, JSON.stringify(next));
@@ -464,7 +453,6 @@ const ProviderList: React.FC<ProviderListProps> = ({
                     });
                   })()}
                 </div>
-                {/* Enable toggle and saved chip */}
                 <div className="provider-model-foot">
                   <label>
                     <input

@@ -1,4 +1,3 @@
-// utils/apiClient.ts
 import { CompletionResult } from './providerService';
 import { parseSseJson } from './sse';
 import { redactCredentials } from './requestSecurity';
@@ -41,7 +40,6 @@ async function readErrorText(response: Response, signal?: AbortSignal): Promise<
   }
 }
 
-// This function will connect to our POST endpoint and stream the response.
 export async function* streamCompletion(
   providerId: string,
   prompt: string,

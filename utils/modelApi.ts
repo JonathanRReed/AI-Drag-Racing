@@ -6,7 +6,7 @@ export interface ModelApiParams {
   apiKey: string;
   model: string;
   prompt: string;
-  endpoint?: string; // Add endpoint as an optional field
+  endpoint?: string;
 }
 
 export interface ModelApiResult {
@@ -25,7 +25,6 @@ export async function callModelApi({
 }: ModelApiParams): Promise<ModelApiResult> {
   const start = Date.now();
 
-  // Normalize provider id for comparison
   const providerId: string = provider.toLowerCase();
 
   try {

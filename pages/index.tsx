@@ -42,8 +42,6 @@ const LivePaceChart = dynamic(() => import('../components/main/LivePaceChart'), 
 const DragStrip = dynamic(() => import('../components/main/DragStrip'), { ssr: false });
 const StandingsTicker = dynamic(() => import('../components/main/StandingsTicker'), { ssr: false });
 
-// --- State Management using useReducer ---
-
 interface AppState {
   prompt: string;
   isLoading: boolean;
@@ -213,8 +211,6 @@ const DEMO_SAMPLE =
   "Model speed is really two things: how long you wait for the first token, and how fast the rest of the reply streams after that. Total length matters too. Some models start almost right away and then slow down, while others pause for a second and still finish first. Racing them side by side shows that difference way better than a single average ever could. ";
 const DEMO_LONG = DEMO_SAMPLE.repeat(10);
 
-// --- Main Component ---
-
 export default function Home() {
   const router = useRouter();
   const [state, dispatch] = useReducer(appReducer, initialState);
@@ -281,7 +277,6 @@ export default function Home() {
     });
   }, []);
 
-  // Cleanup on unmount: clear the flush timer and cancel any in-flight streams.
   useEffect(() => {
     return () => {
       if (flushTimerRef.current != null) clearInterval(flushTimerRef.current);
@@ -371,7 +366,6 @@ export default function Home() {
   const stripLanes = hasRace ? paceLanes : stagedLanes;
   const showStage = hasRace && (state.raceState === 'racing' || state.raceState === 'finished');
   const raceBusy = state.raceState === 'countingDown' || state.raceState === 'racing';
-  // A race can start once at least one lane is staged and none is already running.
   const startDisabled = stagedLanes.length === 0 || raceBusy;
 
   const handleSetUpLiveRace = useCallback(() => {
@@ -402,13 +396,11 @@ export default function Home() {
       return;
     }
     const providersToTest = selected;
-    // Cancel any prior in-flight streams and open a fresh abort scope for this race.
     abortRef.current?.abort();
     const raceController = new AbortController();
     abortRef.current = raceController;
     const signal = raceController.signal;
     const isCurrentRace = () => abortRef.current === raceController && !signal.aborted;
-    // Reset the live race engine, then stage lanes before the countdown.
     const initialBuffers: Record<string, LaneBuffer> = {};
     for (const p of providersToTest) {
       const id = `${p.providerId}-${p.modelId}`;
@@ -448,7 +440,6 @@ export default function Home() {
       }
     };
 
-    // Respect reduced motion
     const reduceMotion = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const delay = (ms: number) => waitForRaceDelay(ms, signal);
     if (reduceMotion) {
@@ -469,7 +460,6 @@ export default function Home() {
       dispatch({ type: 'SET_COUNTDOWN', payload: null });
     }
     if (!isCurrentRace()) return;
-    // Get race config and prepare settings
     const { mode, tokenLimit, timeLimit, modelSettings } = state.raceConfig;
     const raceStartTime = Date.now();
     // Single shared "Go!" instant — the fair cross-model baseline for the pace chart.
@@ -537,7 +527,6 @@ export default function Home() {
           setAnnouncement(`${getProviderById(p.providerId)?.displayName || p.providerId} finished.`);
         };
         try {
-          // Clone settings and remove reasoningEffort if this model was excluded (toggled off)
           const effectiveSettings = { ...modelSettings };
           if (state.raceConfig.excludedReasoningModels?.includes(p.modelId)) {
             effectiveSettings.reasoningEffort = undefined;
@@ -813,10 +802,8 @@ export default function Home() {
         <title>AI Drag Racing | Compare AI Speed From Your Browser</title>
         <meta name="description" content="Send the same prompt to AI models from your browser and compare real response times. Every run reflects your current route and moment rather than a global ranking." />
 
-        {/* Canonical URL */}
         <link rel="canonical" href="https://ai-dragrace.jonathanrreed.com/" />
 
-        {/* Additional SEO */}
         <meta name="robots" content="index, follow" />
         <meta name="author" content="Jonathan R. Reed" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -830,7 +817,6 @@ export default function Home() {
         <meta name="twitter:description" content="Send the same prompt to AI models from your browser and compare real response times. Every run reflects your current route and moment rather than a global ranking." />
         <meta name="twitter:image" content="https://ai-dragrace.jonathanrreed.com/social-card.png" />
 
-        {/* JSON-LD Structured Data */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -880,7 +866,6 @@ export default function Home() {
       <MainLayout
         sidebar={
           <div className="rail">
-            {/* Small prompt card above models */}
             <PromptInput
               prompt={state.prompt}
               onPromptChange={(p) => dispatch({ type: 'SET_PROMPT', payload: p })}
@@ -1131,7 +1116,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Live race announcements for assistive technology */}
         <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
 
         {state.raceState === 'finished' && (
@@ -1288,7 +1272,6 @@ export default function Home() {
           </details>
         </section>
       </MainLayout>
-      {/* Countdown overlay */}
       <CountdownOverlay visible={state.raceState === 'countingDown'} value={state.countdownValue ?? 3} />
     </>
   );

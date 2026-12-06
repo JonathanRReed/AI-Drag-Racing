@@ -1,5 +1,3 @@
-// utils/providers/openrouter.ts
-
 import {
   ProviderService,
   CompletionResult,

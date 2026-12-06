@@ -6,7 +6,7 @@ describe('providerColors', () => {
     it('returns predefined solid and soft colors for known providers', () => {
       const openaiColor = getProviderColor('openai');
       expect(openaiColor.solid).toBe('#12D7C6');
-      expect(openaiColor.soft).toMatch(/^rgba\(/); // Check for valid rgba
+      expect(openaiColor.soft).toMatch(/^rgba\(/);
     });
 
     it('generates consistent colors for unknown providers', () => {
@@ -30,11 +30,10 @@ describe('providerColors', () => {
     });
 
     it('caches the generated colors', () => {
-      // Accessing a color multiple times should return the exact same object reference
       const color1 = getProviderColor('test-cache');
       const color2 = getProviderColor('test-cache');
 
-      expect(color1).toBe(color2); // Strict equality
+      expect(color1).toBe(color2);
     });
 
     it('honors the "no purple" rule by nudging colors out of 255..300 hue range', () => {
