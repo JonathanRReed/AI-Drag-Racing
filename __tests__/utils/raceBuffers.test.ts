@@ -14,29 +14,23 @@ describe('decimate', () => {
   });
 
   it('downsamples array when length > maxPoints', () => {
-    // Create an array of 100 elements
     const samples: LaneSample[] = Array.from({ length: 100 }, (_, i) => ({
       t: i * 10,
       chars: i * 5,
     }));
 
-    // Downsample to 10 points
     const result = decimate(samples, 10);
 
-    // Check length is exactly maxPoints
     expect(result.length).toBe(10);
 
-    // Ensure the first and last elements are preserved exactly
     expect(result[0]).toEqual({ t: 0, chars: 0 });
     expect(result[9]).toEqual({ t: 990, chars: 495 });
 
-    // Check other points are somewhat evenly distributed
     expect(result[1].t).toBeGreaterThan(0);
     expect(result[1].t).toBeLessThan(990);
   });
 
   it('handles edge case: exact downsampling boundaries', () => {
-    // Array of 11 elements, downsample to 6 elements
     const samples: LaneSample[] = Array.from({ length: 11 }, (_, i) => ({
       t: i * 100,
       chars: i * 2,

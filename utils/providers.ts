@@ -7,7 +7,7 @@ export interface ProviderConfig {
   id: string;
   displayName: string;
   requiresApiKey: boolean;
-  logoUrl?: string; // Optional: URL for the provider's logo
+  logoUrl?: string;
   fetcher?: (apiKey: string, endpoint?: string) => Promise<string[]>;
 }
 
@@ -72,7 +72,6 @@ export const PROVIDERS: ProviderConfig[] = [
     logoUrl: ICON('openrouter'),
     fetcher: fetchOpenRouterModels,
   },
-  // --- Additional providers (UI only for now) ---
   {
     id: 'bedrock',
     displayName: 'AWS Bedrock',

@@ -1,5 +1,3 @@
-// utils/tokens.ts
-
 export function approxTokensFromText(text: string | undefined | null): number {
   const s = text || '';
   return Math.ceil(s.length / 4);

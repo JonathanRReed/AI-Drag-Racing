@@ -61,33 +61,25 @@ const Dragster: React.FC<{ color: string }> = ({ color }) => (
       <path d="M-22 0 C-40 3 -40 19 -22 22 L-25 17 C-33 15 -33 7 -25 5 Z" fill="#f4f2e9" />
       <path d="M-27.4 3.2 C-36 7 -36 15 -27.4 18.8 L-28.6 16.4 C-33 14 -33 8 -28.6 5.6 Z" fill={color} />
     </g>
-    {/* wheelie bar */}
     <path d="M2 34 L20 27" stroke="#8b9189" strokeWidth="1.4" strokeLinecap="round" />
     <circle cx="2.5" cy="35" r="1.8" fill="#8b9189" />
-    {/* rear wing and struts */}
     <path d="M8 4 L28 4 L30 8 L6 8 Z" fill={color} />
     <path d="M14 8 L18 22 M24 8 L26 22" stroke="#101211" strokeWidth="1.6" />
-    {/* chassis: long taper to the nose */}
     <path d="M14 26 L52 19 L104 24 L128 29 L128 31 L20 33 Q13 32 14 26 Z" fill={color} />
     <path d="M52 19 L104 24 L128 29 L128 30 L60 24 Z" fill="#000" opacity="0.28" />
     <path d="M22 31.5 L126 30.4" stroke="#fff" strokeOpacity="0.28" strokeWidth="0.8" />
-    {/* engine, injector hat and zoomie pipes */}
     <rect x="33" y="15" width="15" height="9" rx="1.5" fill="#1b1e1c" />
     <rect x="36" y="10" width="9" height="5" rx="1" fill="#c9cdc6" />
     <path d="M34 22 L31 15 M38 22 L35 15 M42 22 L39 15" stroke="#c9cdc6" strokeWidth="1.3" strokeLinecap="round" />
-    {/* cockpit */}
     <path d="M52 20 Q60 10 70 21 Z" fill="#101211" />
     <circle cx="61" cy="17.6" r="2.6" fill={color} />
-    {/* front wing */}
     <path d="M118 31 L129 31 L129 33.5 L116 33.5 Z" fill={color} />
-    {/* rear slick */}
     <g className="car-wheel car-wheel-rear">
       <circle cx="22" cy="28" r="10.5" fill="#0c0d0c" />
       <circle cx="22" cy="28" r="10.5" fill="none" stroke="#2c302d" strokeWidth="1" />
       <circle cx="22" cy="28" r="4.6" fill="#c9cdc6" />
       <path d="M22 23.4 V32.6 M17.4 28 H26.6" stroke="#1b1e1c" strokeWidth="1.4" />
     </g>
-    {/* front wheel */}
     <g className="car-wheel car-wheel-front">
       <circle cx="112" cy="33" r="5.2" fill="#0c0d0c" />
       <circle cx="112" cy="33" r="2.1" fill="#c9cdc6" />
@@ -181,7 +173,6 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
           if (lane2.dataset.win !== winStr) lane2.dataset.win = winStr;
         }
 
-        // Scoreboard: seven-segment digits, a unit beside them, a plain-words line under.
         let readoutText = '-.--';
         let unitText = '';
         let subText = 'Ready';
@@ -246,7 +237,6 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
           className="strip-lane"
           style={{ '--lane': lane.color } as React.CSSProperties}
         >
-          {/* lane head: plate number + provider */}
           <div className="strip-head">
             <span className="strip-plate" aria-hidden="true">{i + 1}</span>
             <span className="sr-only">Lane {i + 1}:</span>
@@ -256,7 +246,6 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
             </span>
           </div>
 
-          {/* the asphalt */}
           <div className="strip-track">
             <span className="strip-groove" aria-hidden="true" />
             <span className="strip-number" aria-hidden="true">{i + 1}</span>
@@ -273,7 +262,6 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
               className="dragster"
               style={{ left: 0 }}
             >
-              {/* light trail behind the car, longer as the stream speeds up */}
               <div
                 ref={(el) => {
                   streakRefs.current[lane.id] = el;
@@ -286,7 +274,6 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
             </div>
           </div>
 
-          {/* scoreboard */}
           <div className="strip-board">
             <span className="strip-winlight" aria-hidden="true" />
             <span className="strip-digits" data-ghost="8.88">

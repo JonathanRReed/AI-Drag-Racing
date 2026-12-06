@@ -31,11 +31,8 @@ export function primeRaceAudio(): void {
 }
 
 const TONES: Record<RaceTone, { notes: { hz: number; at: number; ms: number }[]; type: OscillatorType }> = {
-  // Short, dry blips for each amber, like a timing system's stage beep.
   amber: { type: 'square', notes: [{ hz: 440, at: 0, ms: 90 }] },
-  // One longer, higher tone for green.
   green: { type: 'square', notes: [{ hz: 880, at: 0, ms: 320 }] },
-  // Two rising notes when the last lane is in.
   finish: { type: 'triangle', notes: [{ hz: 660, at: 0, ms: 110 }, { hz: 990, at: 130, ms: 220 }] },
 };
 

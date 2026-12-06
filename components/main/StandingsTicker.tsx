@@ -91,7 +91,6 @@ const StandingsTicker: React.FC<StandingsTickerProps> = ({
     return () => window.clearInterval(id);
   }, [running, lanes, buffersRef, mode]);
 
-  // FLIP: animate rows sliding to their new ranked positions.
   useLayoutEffect(() => {
     if (reducedMotion) return;
     const newTops = new Map<string, number>();

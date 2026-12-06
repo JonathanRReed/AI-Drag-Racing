@@ -1,5 +1,3 @@
-// utils/providers/fireworks.ts
-
 import {
   ProviderService,
   CompletionResult,

@@ -37,7 +37,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ sidebar, children }) => {
     };
   }, [mobileOpen]);
 
-  // Close on Escape, and keep Tab inside the panel while it is open.
   React.useEffect(() => {
     if (!mobileOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -81,7 +80,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ sidebar, children }) => {
     <div className="app-page">
       <SiteHeader onOpenRacers={() => setMobileOpen(true)} />
       <div className="app-shell">
-        {/* Drawer backdrop */}
         {mobileOpen && (
           <div
             className="app-backdrop"
@@ -112,7 +110,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ sidebar, children }) => {
           {sidebar}
         </aside>
 
-        {/* Main content wrapper */}
         <div className="app-content">
           <main id="main-content" className="app-main">
             {children}

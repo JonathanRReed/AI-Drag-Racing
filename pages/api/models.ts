@@ -237,7 +237,6 @@ export default async function handler(req: Request): Promise<Response> {
         }
 
         else if (['openai', 'fireworks', 'openrouter', 'together', 'mistral', 'cohere', 'perplexity', 'xai', 'deepseek', 'ai21'].includes(providerId)) {
-            // Standard OpenAI-compatible listing
             const urls: Record<string, string> = {
                 openai: 'https://api.openai.com/v1/models',
                 fireworks: 'https://api.fireworks.ai/inference/v1/models',
@@ -283,7 +282,6 @@ export default async function handler(req: Request): Promise<Response> {
         // Upstream messages can include request metadata beyond recognizable keys.
         console.error(`[Proxy Error] Provider: ${redactCredentials(providerId, [rawApiKey, apiKey])}`);
 
-        // Return fallback data instead of error when possible
         const fallback = staticModels(providerId);
         if (fallback.length > 0) {
             return jsonResponse({ data: sanitizeModelIds(fallback) }, corsHeaders);

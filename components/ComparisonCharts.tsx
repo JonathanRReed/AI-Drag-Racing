@@ -1,4 +1,3 @@
-// components/ComparisonCharts.tsx
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import ModelIdentifier from './ModelIdentifier';
 import { formatModelIdentifier, modelIdentifierCanvasText } from '../utils/modelIdentifier';
@@ -72,7 +71,6 @@ function useThemeColors(): ChartTheme {
 
 const baseElements = { bar: { borderRadius: 2 } } as const;
 
-// Small helpers for numeric tick formatting
 const formatNumber = (v: number) => {
   if (!isFinite(v)) return String(v);
   if (Math.abs(v) >= 1000) return v.toLocaleString();
@@ -140,7 +138,6 @@ const ComparisonCharts: React.FC<ComparisonChartsProps> = ({ results }) => {
   const theme = useThemeColors();
   const throughputDescriptionId = useId();
   const countDescriptionId = useId();
-  // Sort toggle: High → Low (default), can flip to Low → High
   const [descending, setDescending] = useState(true);
 
   // Reuse label and color arrays while the results reference is unchanged.
@@ -162,7 +159,6 @@ const ComparisonCharts: React.FC<ComparisonChartsProps> = ({ results }) => {
     };
   }, [results]);
 
-  // Sort values, labels, and colors together, and retain the resulting dataset objects.
   const {
     latencySorted,
     latencyData,

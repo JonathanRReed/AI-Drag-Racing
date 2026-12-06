@@ -1,5 +1,3 @@
-// utils/providers/google.ts
-
 import {
   ProviderService,
   CompletionResult,
@@ -25,7 +23,6 @@ function reportedCount(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
-// Parse Server-Sent Events (SSE) from Google Gemini streamGenerateContent
 async function* streamGoogleResponse(
   response: Response
 ): AsyncGenerator<any, void, unknown> {
@@ -37,7 +34,6 @@ async function* streamGoogleResponse(
   const IDLE_TIMEOUT_MS = 30000; // 30s without data
   try {
     while (true) {
-      // Race the read against an inactivity timeout
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
       let result: { done: boolean; value?: Uint8Array };
       try {
@@ -51,11 +47,9 @@ async function* streamGoogleResponse(
       const { done, value } = result;
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      // Split on double newlines with optional CRs
       const parts = buffer.split(/\r?\n\r?\n/);
       buffer = parts.pop() || '';
       for (const part of parts) {
-        // Collect all data: lines for this event
         const dataLines: string[] = [];
         for (const rawLine of part.split(/\r?\n/)) {
           const line = rawLine.trim();
@@ -147,7 +141,6 @@ const googleService: ProviderService = {
     }
 
     for await (const chunk of streamGoogleResponse(response)) {
-      // Capture usage if present on any event
       const usage = chunk.usageMetadata;
       if (usage && typeof usage === 'object' && !Array.isArray(usage)) {
         if (Object.hasOwn(usage, 'candidatesTokenCount')) usageCandidates = reportedCount(usage.candidatesTokenCount);
@@ -155,7 +148,6 @@ const googleService: ProviderService = {
         if (Object.hasOwn(usage, 'totalTokenCount')) usageTotal = reportedCount(usage.totalTokenCount);
       }
 
-      // Extract any textual parts from the first candidate
       const parts = chunk.candidates?.[0]?.content?.parts;
       const text = Array.isArray(parts)
         ? parts.map((p: any) => p?.text).filter(Boolean).join('')
@@ -169,7 +161,6 @@ const googleService: ProviderService = {
     }
 
     const finishTime = Date.now();
-    // Derive breakdown with preference for server usage; fallback to approximations
     const inputTokens = usagePrompt ?? approxTokensFromText(prompt);
     const outputTokens = usageCandidates ?? approxTokensFromText(generatedText);
     const finalTokenCount = usageTotal ?? (inputTokens + outputTokens);

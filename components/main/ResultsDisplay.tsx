@@ -1,4 +1,3 @@
-// components/main/ResultsDisplay.tsx
 import React, { useMemo } from 'react';
 import RaceLane from './RaceLane';
 import GlassCard from '../layout/GlassCard';

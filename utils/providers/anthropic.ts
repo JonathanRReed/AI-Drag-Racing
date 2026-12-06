@@ -1,5 +1,3 @@
-// utils/providers/anthropic.ts
-
 import {
   ProviderService,
   CompletionResult,

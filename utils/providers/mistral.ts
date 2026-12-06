@@ -1,5 +1,3 @@
-// utils/providers/mistral.ts
-
 import {
   ProviderService,
   CompletionResult,
