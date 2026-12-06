@@ -1,5 +1,6 @@
 import ModelIdentifier from '../ModelIdentifier';
 import { matchesModelIdentifier, modelIdentifierText } from '../../utils/modelIdentifier';
+// components/sidebar/ProviderList.tsx
 import React, { useState, useMemo } from 'react';
 import {
   PROVIDERS,

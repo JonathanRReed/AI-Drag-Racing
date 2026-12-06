@@ -1,3 +1,4 @@
+// pages/api/bedrock-models.ts
 export const config = { runtime: 'edge' };
 
 import { corsHeadersForRequest, redactCredentials } from '../../utils/requestSecurity';

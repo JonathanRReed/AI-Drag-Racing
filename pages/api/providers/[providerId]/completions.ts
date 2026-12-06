@@ -1,3 +1,5 @@
+// pages/api/providers/[providerId]/completions.ts
+
 export const config = { runtime: 'edge' };
 
 import { getProviderService, type ModelSettings } from '../../../../utils/providerService';
