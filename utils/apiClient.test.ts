@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { streamCompletion } from './apiClient';
 import { CompletionResult } from './providerService';
 
-// Mock global fetch
 const originalFetch = global.fetch;
 
 describe('streamCompletion', () => {
@@ -74,7 +73,6 @@ describe('streamCompletion', () => {
         body: stream,
       });
 
-      // spy on console error to suppress it in test output and verify it was called
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const generator = streamCompletion('test-provider', 'test prompt', 'test-model', 'test-api-key');

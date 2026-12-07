@@ -139,7 +139,6 @@ const RaceLane: React.FC<RaceLaneProps> = ({
   const ttft = measuredDuration(metrics?.startTime, metrics?.firstTokenTime);
   const total = measuredDuration(metrics?.startTime, metrics?.finishTime);
 
-  // Expanded state for the response area
   const [expanded, setExpanded] = useState(initialExpanded);
   const [userControlled, setUserControlled] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -153,7 +152,6 @@ const RaceLane: React.FC<RaceLaneProps> = ({
     if (status === 'staging') setUserControlled(false);
   }, [status]);
 
-  // Auto-expand when streaming starts, and auto-scroll on new chunks.
   useEffect(() => {
     if (responseText && !metrics && !userControlled) setExpanded(true);
     if (scrollRef.current && expanded) {
@@ -252,7 +250,6 @@ const RaceLane: React.FC<RaceLaneProps> = ({
         {copyMessage}
       </p>
 
-      {/* Response streaming area */}
       <div
         ref={scrollRef}
         className={`lane-card-response overflow-y-auto ${expanded ? 'max-h-64' : 'max-h-0'}`}
@@ -286,7 +283,6 @@ const RaceLane: React.FC<RaceLaneProps> = ({
         {responseText && <div className="lane-card-text">{responseText}</div>}
       </div>
 
-      {/* Lane measurements */}
       <div className={`lane-card-metrics ${expanded ? '' : 'hidden'}`}>
         <div>
           <span className="lane-card-metric-label">TTFT</span>

@@ -1,6 +1,3 @@
-// utils/providerService.ts
-
-// Defines the standard metrics we want to collect for each response.
 export interface CompletionMetrics {
   startTime: number;
   firstTokenTime?: number;
@@ -31,7 +28,6 @@ export type CompletionResult = {
   message: string;
 };
 
-// Model settings that can be passed to providers
 export interface ModelSettings {
   temperature: number;
   maxTokens: number;
@@ -41,13 +37,10 @@ export interface ModelSettings {
 
 // This is the core interface that every provider implementation must adhere to.
 export interface ProviderService {
-  // A unique identifier for the provider.
   providerId: string;
 
-  // Fetches the list of available models for this provider.
   getModels(apiKey: string): Promise<string[]>;
 
-  // Generates a completion for a given prompt, streaming the results back.
   generate(
     prompt: string,
     model: string,

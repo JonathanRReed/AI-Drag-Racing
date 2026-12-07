@@ -6,7 +6,6 @@ import nextPlugin from '@next/eslint-plugin-next';
 import unusedImports from 'eslint-plugin-unused-imports';
 
 export default [
-  // Ignore generated and config files
   {
     ignores: [
       'node_modules/**',
@@ -44,18 +43,15 @@ export default [
       'unused-imports': unusedImports,
     },
     rules: {
-      // React Hooks
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
 
-      // TypeScript
       '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
 
       // Prefer plugin to auto-remove unused imports
       'unused-imports/no-unused-imports': 'warn',
 
-      // Next.js plugin
       '@next/next/no-html-link-for-pages': 'off',
 
       // Allow empty blocks (some provider stubs)

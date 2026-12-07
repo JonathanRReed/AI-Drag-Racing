@@ -251,7 +251,6 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
       // Do not retain samples from removed lanes or previous races between draws.
       decimateBufferRef.current.length = 0;
 
-      // Sweeping NOW cursor + axis labels.
       if (cursorEl.current) {
         if (running && !reducedMotion && anyData) {
           const cxStr = x(liveT).toFixed(1);
@@ -288,7 +287,6 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
     if (running) {
       rafRef.current = requestAnimationFrame(loop);
     } else {
-      // Final freeze frame.
       draw(performance.now());
     }
 
@@ -298,7 +296,6 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
     };
   }, [running, reducedMotion, normalize, buffersRef, goTimeRef]);
 
-  // Static horizontal gridlines (4 bands).
   const gridYs = [0.25, 0.5, 0.75].map((f) => PAD.t + PLOT_H - f * PLOT_H);
 
   return (
@@ -311,7 +308,6 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
       aria-label="Live pace chart: cumulative characters streamed over elapsed time for each model. The accessible standings list below carries the same information as text."
       preserveAspectRatio="xMidYMid meet"
     >
-      {/* plot frame */}
       <line
         x1={PAD.l}
         y1={PAD.t + PLOT_H}
@@ -340,7 +336,6 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
         />
       ))}
 
-      {/* axis labels */}
       <text x={PAD.l} y={PAD.t - 4} fill="var(--ink-2)" fontSize={11} fontFamily="inherit">
         <tspan ref={yLabelEl}>chars</tspan>
       </text>
@@ -364,7 +359,6 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
         0s · launch
       </text>
 
-      {/* sweeping NOW cursor */}
       <line
         ref={cursorEl}
         x1={PAD.l}
@@ -377,7 +371,6 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
         opacity={0}
       />
 
-      {/* one polyline + head + value flag per lane */}
       {lanes.map((lane) => (
         <g key={lane.id}>
           <path

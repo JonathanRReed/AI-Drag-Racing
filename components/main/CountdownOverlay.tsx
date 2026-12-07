@@ -1,4 +1,3 @@
-// components/main/CountdownOverlay.tsx
 import React, { useEffect, useRef, useState } from 'react';
 
 interface CountdownOverlayProps {
@@ -6,7 +5,6 @@ interface CountdownOverlayProps {
   value: number | 'Go!';
 }
 
-// One row of the tree: a lamp for each side, lit together.
 const TreeRow: React.FC<{ on: boolean; color: 'amber' | 'green'; small?: boolean }> = ({ on, color, small }) => (
   <div className={small ? 'tree-row tree-row-small' : 'tree-row'}>
     <span className="tree-lamp" data-color={color} data-on={on ? 'true' : 'false'} />
@@ -55,7 +53,6 @@ const CountdownOverlay: React.FC<CountdownOverlayProps> = ({ visible, value }) =
   }, [visible]);
 
   const isGo = value === 'Go!';
-  // Provide specific amber stages based on the 3..2..1 countdown
   const amber1 = value === 3 || value === 2 || value === 1;
   const amber2 = value === 2 || value === 1;
   const amber3 = value === 1;
@@ -69,7 +66,6 @@ const CountdownOverlay: React.FC<CountdownOverlayProps> = ({ visible, value }) =
       {visible && (
         <div ref={overlayRef} className="tree-overlay" data-go={isGo ? 'true' : 'false'}>
           <div className="tree-stack">
-            {/* The starting tree: staged bulbs, three ambers, then green. */}
             <div className="tree" aria-hidden="true">
               <TreeRow on color="amber" small />
               <TreeRow on color="amber" small />

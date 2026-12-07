@@ -1,5 +1,3 @@
-// Utility to fetch available model names for each provider
-// Centralized approach: use provider config
 import { getProviderById } from './providers';
 import { redactCredentials } from './requestSecurity';
 import { staticModels } from './staticModels';
@@ -8,7 +6,6 @@ export async function fetchModels(providerId: string, apiKey: string, endpoint?:
   const provider = getProviderById(providerId);
   if (!provider || !provider.fetcher) return [];
   try {
-    // Pass endpoint for Azure
     if (providerId === 'azure') {
       return await provider.fetcher(apiKey, endpoint);
     }
@@ -19,8 +16,6 @@ export async function fetchModels(providerId: string, apiKey: string, endpoint?:
   return [];
 }
 
-// Export provider-specific fetchers for provider config
-// Helper to call our own proxy
 async function fetchViaProxy(providerId: string, apiKey: string): Promise<string[]> {
   try {
     const res = await fetch('/api/models', {
@@ -103,7 +98,6 @@ export async function fetchAnthropicModels(apiKey: string): Promise<string[]> {
   }
 }
 
-// Google Gemini models
 export async function fetchGoogleModels(apiKey: string): Promise<string[]> {
   try {
     return await fetchViaProxy('google', apiKey);
@@ -118,7 +112,6 @@ export async function fetchAzureModels(_apiKey: string, _endpoint?: string): Pro
   return [];
 }
 
-// OpenRouter models
 export async function fetchOpenRouterModels(apiKey: string): Promise<string[]> {
   try {
     return await fetchViaProxy('openrouter', apiKey);
@@ -127,7 +120,6 @@ export async function fetchOpenRouterModels(apiKey: string): Promise<string[]> {
   }
 }
 
-// Fireworks AI models
 export async function fetchFireworksModels(apiKey: string): Promise<string[]> {
   try {
     return await fetchViaProxy('fireworks', apiKey);
@@ -136,7 +128,6 @@ export async function fetchFireworksModels(apiKey: string): Promise<string[]> {
   }
 }
 
-// Cohere models
 export async function fetchCohereModels(apiKey: string): Promise<string[]> {
   try {
     return await fetchViaProxy('cohere', apiKey);
@@ -145,7 +136,6 @@ export async function fetchCohereModels(apiKey: string): Promise<string[]> {
   }
 }
 
-// Mistral models
 export async function fetchMistralModels(apiKey: string): Promise<string[]> {
   try {
     return await fetchViaProxy('mistral', apiKey);
@@ -179,7 +169,6 @@ export async function fetchZhipuModels(apiKey: string): Promise<string[]> {
     return staticModels('zhipu');
   }
 }
-// --- END PATCH ---
 
 // --- BEGIN PATCH: Together AI Types and Inference ---
 // TogetherModel: Structure of a model from Together AI
@@ -191,12 +180,10 @@ export interface TogetherModel {
   // Add more fields as needed
 }
 
-// Fetch models from Together AI with typing and error handling
 export async function fetchTogetherModels(apiKey: string): Promise<string[]> {
   return fetchViaProxy('together', apiKey);
 }
 
-// Perform inference using Together AI /chat/completions endpoint
 export async function performTogetherInference({
   apiKey,
   model,
@@ -226,7 +213,6 @@ export async function performTogetherInference({
   });
   if (!res.ok) throw new Error('Together AI inference failed');
   const data = await res.json();
-  // Response extraction
   if (isChatModel) {
     if (!data.choices || !data.choices[0]?.message?.content) throw new Error('Malformed Together AI chat response');
     return data.choices[0].message.content;
@@ -236,7 +222,6 @@ export async function performTogetherInference({
   }
 }
 
-// --- Additional provider model fetcher stubs ---
 export async function fetchPerplexityModels(apiKey: string): Promise<string[]> {
   try {
     return await fetchViaProxy('perplexity', apiKey);
@@ -273,4 +258,3 @@ export async function fetchAI21Models(apiKey: string): Promise<string[]> {
 export async function fetchCerebrasModels(_apiKey: string): Promise<string[]> {
   return staticModels('cerebras');
 }
-// --- END PATCH ---

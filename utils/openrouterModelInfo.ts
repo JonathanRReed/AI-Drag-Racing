@@ -1,5 +1,3 @@
-// Utility to fetch and cache OpenRouter model metadata (pricing, context length, etc.)
-
 let modelInfoCache: Record<string, any> | null = null;
 let cacheTimestamp: number | null = null;
 const CACHE_DURATION_MS = 1000 * 60 * 10; // 10 minutes
@@ -12,7 +10,6 @@ export async function getOpenRouterModelInfo(): Promise<Record<string, any>> {
   const res = await fetch('https://openrouter.ai/api/v1/models');
   if (!res.ok) throw new Error('Failed to fetch OpenRouter models');
   const data = await res.json();
-  // Build a lookup by model id
   const lookup: Record<string, any> = {};
   if (Array.isArray(data.data)) {
     for (const model of data.data) {
