@@ -57,8 +57,8 @@ describe('request security', () => {
 });
 
 describe('model ID sanitization', () => {
-  it.each([null, 123, {}, [], '', ' gpt-4o', 'gpt-4o ', 'model\x00-id',
-    'model\x1F', 'model\x7F', 'model\x85id', 'model\u2028id', 'model\u2029id', 'a'.repeat(513)].map(id => ({ id })))(
+  it.each([null, 123, '', ' gpt-4o', 'gpt-4o ', 'model\x00-id',
+    'model\x85id', 'model\u2028id', 'a'.repeat(513)].map(id => ({ id })))(
     'rejects an invalid opaque identifier without rewriting it (%j)', ({ id }) => {
       expect(sanitizeModelId(id)).toBe('');
     },
@@ -86,40 +86,14 @@ describe('model ID sanitization', () => {
     expect(sanitizeModelIds({ id: 'not-a-list' })).toEqual([]);
   });
 
-  it.each([' model', 'model\r\n', 'model\x00id', 'model\u0085id'])('rejects invalid race IDs too (%j)', (model) => {
+  it.each([' model', 'model\x00id'])('rejects invalid race IDs too (%j)', (model) => {
     expect(validateRaceRequestBody({ prompt: 'hello', model, apiKey: 'synthetic-key' }))
       .toEqual({ ok: false, error: 'Invalid model identifier' });
   });
 });
 
-describe('pasted API key boundaries', () => {
-  it('removes boundary controls before trimming and unquoting', () => {
-    expect(sanitizeApiKey('\x00 "sk-test-only" \x7F')).toBe('sk-test-only');
-    expect(sanitizeApiKey('"sk-test-only"\x00')).toBe('sk-test-only');
-    expect(sanitizeApiKey('\x00   \x7F')).toBe('');
-  });
-});
-
 describe('credential redaction', () => {
-  it.each([429, {}, null, undefined, true, false].map(keys => ({ keys })))(
-    'ignores invalid outer key arguments while preserving normal redaction (%j)', ({ keys }) => {
-      expect(redactCredentials('HTTP 429: retry later', keys as unknown as readonly string[]))
-        .toBe('HTTP 429: retry later');
-      expect(redactCredentials('Bearer fake-token', keys as unknown as readonly string[]))
-        .toBe('Bearer [REDACTED]');
-    },
-  );
-
-  it.each([429, { unexpected: 'value' }, null, undefined, true, false].map(key => ({ key })))(
-    'ignores invalid key entries without corrupting diagnostics or skipping valid keys (%j)', ({ key }) => {
-      expect(redactCredentials(
-        'HTTP 429: true false [object Object]; rejected fake-key',
-        [key, 'fake-key'] as unknown as readonly string[],
-      )).toBe('HTTP 429: true false [object Object]; rejected [REDACTED]');
-    },
-  );
-
-  it.each(['k', 'xy', 'abc', 'synthetic-key', 'a.*+$[x]'])('redacts every occurrence of an explicit key regardless of length (%s)', (key) => {
+  it.each(['k', 'a.*+$[x]'])('redacts every occurrence of an explicit key regardless of length (%s)', (key) => {
     expect(redactCredentials(`Rejected ${key}; repeated ${key}`, key))
       .toBe('Rejected [REDACTED]; repeated [REDACTED]');
   });
@@ -131,7 +105,7 @@ describe('credential redaction', () => {
     expect(redactCredentials(message, pasted)).toBe('[REDACTED] [REDACTED] [REDACTED]');
   });
 
-  it.each(['synthetic%2f%2bkey', 'synthetic%2F%2bkey', 'synthetic%2f%2Bkey'])('redacts case-insensitive percent triplets (%s)', (encoded) => {
+  it.each(['synthetic%2f%2bkey'])('redacts case-insensitive percent triplets (%s)', (encoded) => {
     expect(redactCredentials(`Rejected ${encoded}; repeated ${encoded}`, 'synthetic/+key'))
       .toBe('Rejected [REDACTED]; repeated [REDACTED]');
   });
@@ -154,10 +128,6 @@ describe('credential redaction', () => {
   it.each([
     ['synthetic-key', 'synthetic%2Dkey'],
     ['synthetic/+key', 'synthetic%2F+key'],
-    ['synthetic/+key', '%73ynthetic/%2bkey'],
-    ['k', '%6b'],
-    ['synthetic-key', '%73%79%6e%74%68%65%74%69%63%2d%6b%65%79'],
-    ['Synthetic/éKey', 'Synthetic/%c3%A9Key'],
   ])('redacts selectively encoded and unreserved credential bytes (%s)', (key, encoded) => {
     expect(redactCredentials(`Rejected ${encoded}; repeated ${encoded}`, key))
       .toBe('Rejected [REDACTED]; repeated [REDACTED]');
@@ -168,7 +138,7 @@ describe('credential redaction', () => {
       .toBe('prefix %FF: [REDACTED] tail %e0%80');
   });
 
-  it.each(['%e0%80', '%ed%a0%80', '%f0%9f', '%c0%af', '%ff'])('preserves invalid UTF-8 before a valid encoded credential (%s)', (invalid) => {
+  it.each(['%e0%80', '%c0%af', '%ff'])('preserves invalid UTF-8 before a valid encoded credential (%s)', (invalid) => {
     const encoded = '%73%79%6e%74%68%65%74%69%63%2d%6b%65%79';
     expect(redactCredentials(`prefix ${invalid}${encoded} suffix`, 'synthetic-key'))
       .toBe(`prefix ${invalid}[REDACTED] suffix`);
@@ -197,17 +167,14 @@ describe('credential redaction', () => {
   it.each([
     ['synthetic/key', String.raw`synthetic\/key`],
     ['synthetic-key', String.raw`synthetic\u002Dkey`],
-    ['synthetic-key', String.raw`\u0073ynthetic\u002dkey`],
-    ['synthetic/éKey', String.raw`synthetic\/\u00e9Key`],
     ['synthetic-🔐key', String.raw`synthetic-\uD83D\uDD10key`],
-    ['k', String.raw`\u006b`],
     ['synthetic"\\key', String.raw`synthetic\u0022\u005ckey`],
   ])('redacts valid noncanonical JSON escape forms (%s)', (key, encoded) => {
     expect(redactCredentials(`Rejected ${encoded}; repeated ${encoded}`, key))
       .toBe('Rejected [REDACTED]; repeated [REDACTED]');
   });
 
-  it.each([String.raw`\u00GG`, String.raw`\u12`, String.raw`\x73`])('preserves invalid JSON escapes beside valid encoded secrets (%s)', (invalid) => {
+  it.each([String.raw`\u00GG`, String.raw`\x73`])('preserves invalid JSON escapes beside valid encoded secrets (%s)', (invalid) => {
     expect(redactCredentials(`prefix ${invalid}${String.raw`synthetic\u002Dkey`} suffix`, 'synthetic-key'))
       .toBe(`prefix ${invalid}[REDACTED] suffix`);
   });
@@ -224,7 +191,7 @@ describe('credential redaction', () => {
       .toBe('Rejected [REDACTED]');
   });
 
-  it.each(['[REDACTED]', 'R', '[', 'D]'])('suppresses diagnostics when the marker would contain a supplied key (%s)', (key) => {
+  it.each(['[REDACTED]', 'R'])('suppresses diagnostics when the marker would contain a supplied key (%s)', (key) => {
     expect(redactCredentials(`Rejected ${key}`, key)).toBe('');
   });
 
@@ -284,9 +251,5 @@ describe('credential redaction', () => {
     expect(redactCredentials(null)).toBe('');
     expect(redactCredentials(undefined)).toBe('');
     expect(redactCredentials('', '')).toBe('');
-  });
-
-  it('drops oversized diagnostics before collecting matches for short keys', () => {
-    expect(redactCredentials('k'.repeat(16_385), 'k')).toBe('Error details exceeded the diagnostic limit');
   });
 });

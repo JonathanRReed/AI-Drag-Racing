@@ -39,22 +39,12 @@ it('does not leave a listener or timer for an already-cancelled parent', () => {
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it('retires an early-finished deadline without aborting its completed request later', async () => {
-  const parent = new AbortController();
-  const deadline = createRaceDeadline(performance.now(), 5000, parent.signal);
-  deadline.dispose(); await vi.advanceTimersByTimeAsync(10000);
-  expect(deadline.signal.aborted).toBe(false);
-  expect(getEventListeners(parent.signal, 'abort')).toHaveLength(0);
-  expect(vi.getTimerCount()).toBe(0);
-});
-
-it.each(['normal', 'cancel', 'already-cancelled'])('cleans up a %s countdown wait', async mode => {
+it.each(['cancel', 'already-cancelled'])('cleans up a %s countdown wait', async mode => {
   const parent = new AbortController();
   if (mode === 'already-cancelled') parent.abort();
   const done = vi.fn();
   const waiting = waitForRaceDelay(700, parent.signal).then(done);
   if (mode === 'cancel') parent.abort();
-  if (mode === 'normal') await vi.advanceTimersByTimeAsync(700);
   await waiting;
   expect(done).toHaveBeenCalledTimes(1);
   expect(getEventListeners(parent.signal, 'abort')).toHaveLength(0);

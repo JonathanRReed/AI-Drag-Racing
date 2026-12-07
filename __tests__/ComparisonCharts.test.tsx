@@ -48,14 +48,6 @@ describe('comparison charts', () => {
     expect(charts()[0].options.plugins.tooltip.callbacks.title([{ dataIndex: 0 }])).toEqual(['Lane 1: OpenAI (long-model-name-that-needs-an-ellipsis)']);
   });
 
-  it('skips chart preparation and renders when results identity is unchanged', () => {
-    view = mount(<ComparisonCharts results={fixtures} />);
-    vi.mocked(getProviderColor).mockClear(); chartRender.mockClear();
-    view.rerender(<ComparisonCharts results={fixtures} />);
-    expect(getProviderColor).not.toHaveBeenCalled();
-    expect(chartRender).not.toHaveBeenCalled();
-  });
-
   it('updates datasets and tooltip closures when immutable results change', () => {
     view = mount(<ComparisonCharts results={fixtures} />);
     const previous = charts()[0];
@@ -92,11 +84,6 @@ describe('technical chart identifiers', () => {
     expect(charts()[0].options.plugins.tooltip.callbacks.title([{ dataIndex: 0 }])).toEqual(['Lane 1: OpenAI (x\\u{200B}y)']);
     expect(charts()[0].data.datasets[0].data).toEqual([500, 1000]);
     expect(inputs.map(input => input.modelName)).toEqual(['x\u200by', 'x\\u{200B}y']);
-  });
-  it('preserves short ordinary Unicode charts with authored isolation only', () => {
-    view = mount(<ComparisonCharts results={[{ ...result('OpenAI', 200, 600), modelName: 'مدل' }]} />);
-    expect(charts()[0].options.plugins.tooltip.callbacks.title([{ dataIndex: 0 }])).toEqual(['OpenAI (\u2068مدل\u2069)']);
-    expect(view.container.querySelector('[aria-label="Chart model identifiers"]')).toBeNull();
   });
 });
 

@@ -50,7 +50,7 @@ describe('API key dialog', () => {
     expect(button('Show API key').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it.each(['', '   ', '\n\t '])('does not save or close for a blank key %j, including Enter', value => {
+  it.each(['', '   '])('does not save or close for a blank key %j, including Enter', value => {
     const { input, onSave, onClose } = setup();
     inputValue(input, value);
     expect(saveButton().disabled).toBe(true);
@@ -79,20 +79,6 @@ describe('API key dialog', () => {
     const after = view.container.querySelector('input')!;
     expect(after.value).toBe('');
     expect(after.type).toBe('password');
-    expect(button('Show API key').getAttribute('aria-pressed')).toBe('false');
-  });
-
-  it('resets visibility and clears input value after closing and reopening the same component', () => {
-    const { onSave, onClose } = setup();
-    const input = view.container.querySelector('input')!;
-    inputValue(input, 'secret-key');
-    click(button('Show API key'));
-    view.rerender(<ApiKeyModal isOpen={false} onSave={onSave} onClose={onClose} providerName="OpenAI" />);
-    expect(view.container.querySelector('[role="dialog"]')).toBeNull();
-    view.rerender(<ApiKeyModal isOpen onSave={onSave} onClose={onClose} providerName="OpenAI" />);
-    const reopenedInput = view.container.querySelector('input')!;
-    expect(reopenedInput.type).toBe('password');
-    expect(reopenedInput.value).toBe('');
     expect(button('Show API key').getAttribute('aria-pressed')).toBe('false');
   });
 

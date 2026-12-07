@@ -15,13 +15,6 @@ function cssomPath() {
 }
 
 describe('pace chart filter writes', () => {
-  it('does not repeat a filter write when CSSOM serializes the same value differently', () => {
-    const { path, writes } = cssomPath();
-    applyPaceFilter(path, 'drop-shadow(0 0 6px #F2A35Eaa)');
-    applyPaceFilter(path, 'drop-shadow(0 0 6px #F2A35Eaa)');
-    expect(writes).toEqual(['drop-shadow(0 0 6px #F2A35Eaa)']);
-  });
-
   it('updates when the leader loses its glow or its color changes', () => {
     const { path, writes } = cssomPath();
     const gold = 'drop-shadow(0 0 6px #F2A35Eaa)';

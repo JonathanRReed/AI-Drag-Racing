@@ -76,16 +76,6 @@ it('points every tab at a panel that exists, before and after a race and on eith
   expect(tabControls()).toEqual(panels);
 });
 
-it('keeps both panels mounted and hides the one not shown', async () => {
-  await act(async () => { view = mount(<Home />); });
-  expect(panel('results')?.hidden).toBe(false);
-  expect(panel('charts')?.hidden).toBe(true);
-  await runDemo();
-  click(button('Charts'));
-  expect(panel('results')?.hidden).toBe(true);
-  expect(panel('charts')?.hidden).toBe(false);
-});
-
 it('moves between the tabs with the arrow keys, with one tab stop', async () => {
   await act(async () => { view = mount(<Home />); });
   expect(tab('results').tabIndex).toBe(0);

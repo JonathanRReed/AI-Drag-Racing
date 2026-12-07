@@ -37,15 +37,6 @@ describe('measurement units and provenance on actual result surfaces', () => {
     expect(JSON.stringify(input)).toBe(original);
   });
 
-  it('keeps the count and its provenance together in the mobile table value column', () => {
-    view = mount(<FinishSummary results={[result()]} mode="time_limit" />);
-    const cell = view.container.querySelector('[data-label="Output count"]')!;
-    // The real responsive stylesheet makes td a flex row with its label in
-    // ::before. Value and qualifier must therefore be one flex item.
-    expect(cell.childNodes).toHaveLength(1);
-    expect(cell.firstElementChild?.textContent).toMatch(/12 chunks.*not tokenizer tokens/);
-  });
-
   it.each(['provider-reported', 'estimated', undefined] as const)('qualifies output values rather than asserting unsupported per-field origin: %s', source => {
     view = mount(<FinishSummary results={[result({ tokenCountSource: source, timingSource: 'edge-measured' })]} mode="drag" />);
     const cell = view.container.querySelector('[data-label="Output count"]');

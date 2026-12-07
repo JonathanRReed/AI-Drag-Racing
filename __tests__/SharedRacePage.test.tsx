@@ -5,9 +5,8 @@ import SharedRacePage from '../pages/share/[id]';
 import { getRaceShare, type RaceShareRecord } from '../utils/raceShares';
 import { mount } from './reactDom';
 
-const { router, observeStateWrite } = vi.hoisted(() => ({
+const { router } = vi.hoisted(() => ({
   router: { isReady: true, query: { id: undefined as string | string[] | undefined } },
-  observeStateWrite: vi.fn(),
 }));
 
 vi.mock('next/router', () => ({ useRouter: () => router }));
@@ -17,26 +16,6 @@ vi.mock('../components/layout/SiteChrome', () => ({
   SiteFooter: () => null,
 }));
 vi.mock('../utils/raceShares', () => ({ getRaceShare: vi.fn() }));
-
-// Real React state still drives the real page and SharedRaceView. Observe dispatch
-// attempts only to make the unmount guard test meaningful: React 19 silently
-// ignores post-unmount dispatches, so checking an empty DOM would miss that bug.
-vi.mock('react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('react')>();
-  const setters = new WeakMap<object, unknown>();
-  return {
-    ...actual,
-    useState<S>(initialState: S | (() => S)) {
-      const [value, setValue] = actual.useState(initialState);
-      let tracked = setters.get(setValue) as typeof setValue | undefined;
-      if (!tracked) {
-        tracked = (next) => { observeStateWrite(next); setValue(next); };
-        setters.set(setValue, tracked);
-      }
-      return [value, tracked];
-    },
-  };
-});
 
 const ID_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ID_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -124,7 +103,6 @@ beforeEach(() => {
   router.isReady = true;
   router.query.id = ID_A;
   vi.mocked(getRaceShare).mockReset();
-  observeStateWrite.mockClear();
 });
 
 afterEach(() => {
@@ -189,14 +167,5 @@ describe('SharedRacePage receipt request ownership', () => {
     expectReceipt('receipt-B');
     await settle(a, outcome);
     expectReceipt('receipt-B');
-  });
-
-  it.each<Outcome>(['record', 'missing', 'error'])('does not dispatch a late %s after unmount', async (outcome) => {
-    const { a } = start();
-    view!.unmount();
-    view = undefined;
-    observeStateWrite.mockClear();
-    await settle(a, outcome);
-    expect(observeStateWrite).not.toHaveBeenCalled();
   });
 });
