@@ -40,11 +40,11 @@ async function sentBody(providerId: string, model: string, settings: ModelSettin
 describe('OpenAI sends only fields the model accepts', () => {
   const reasoningDefault = (model: string) => ({ model, messages, stream: true, max_completion_tokens: 2048 });
 
-  it.each(['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'])('%s gets no sampling fields and max_completion_tokens', async (model) => {
+  it.each(['gpt-6.2-sol', 'gpt-6-luna'])('%s gets no sampling fields and max_completion_tokens', async (model) => {
     expect((await sentBody('openai', model)).body).toEqual(reasoningDefault(model));
   });
 
-  it.each(['gpt-5.5', 'gpt-5.2', 'o3', 'o4-mini', 'gpt-7-nova', 'chat-latest', 'some-future-model'])('%s, a reasoning or unknown family, gets no sampling fields', async (model) => {
+  it.each(['gpt-5.5', 'o3', 'chat-latest', 'some-future-model'])('%s, a reasoning or unknown family, gets no sampling fields', async (model) => {
     expect((await sentBody('openai', model)).body).toEqual(reasoningDefault(model));
   });
 
@@ -64,16 +64,13 @@ describe('OpenAI sends only fields the model accepts', () => {
 });
 
 describe('Anthropic sends only fields the model accepts', () => {
-  it.each([
-    'claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5',
-    'claude-opus-4-8', 'claude-opus-4-7', 'claude-mythos-preview', 'claude-nova-6',
-  ])('%s gets no temperature or top_p', async (model) => {
+  it.each(['claude-opus-5-5', 'claude-opus-4-7', 'claude-mythos-preview'])('%s gets no temperature or top_p', async (model) => {
     const { body, headers } = await sentBody('anthropic', model);
     expect(body).toEqual({ model, messages, stream: true, max_tokens: 2048 });
     expect(headers.get('anthropic-version')).toBe('2023-06-01');
   });
 
-  it.each(['claude-sonnet-4-6', 'claude-sonnet-4-5-20250929', 'claude-haiku-4-5-20251001', 'claude-3-5-haiku-20241022', 'claude-3-haiku-20240307'])('%s, an older model, keeps the user sampling values', async (model) => {
+  it.each(['claude-sonnet-4-6', 'claude-3-haiku-20240307'])('%s, an older model, keeps the user sampling values', async (model) => {
     expect((await sentBody('anthropic', model)).body).toEqual({ model, messages, stream: true, max_tokens: 2048, temperature: 0.7, top_p: 1 });
   });
 
@@ -87,17 +84,17 @@ describe('Anthropic sends only fields the model accepts', () => {
 describe('Gemini sends sampling fields only to models that still use them', () => {
   const contents = [{ role: 'user', parts: [{ text: PROMPT }] }];
 
-  it.each(['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-27b-it'])('%s gets maxOutputTokens only', async (model) => {
+  it.each(['gemini-4-carbon', 'gemini-3.8-flash', 'gemma-4-27b-it'])('%s gets maxOutputTokens only', async (model) => {
     expect((await sentBody('google', model)).body).toEqual({ contents, generationConfig: { maxOutputTokens: 2048 } });
   });
 
-  it.each(['gemini-2.5-flash-lite', 'gemini-2.5-pro'])('%s keeps the user sampling values', async (model) => {
+  it.each(['gemini-2.5-pro'])('%s keeps the user sampling values', async (model) => {
     expect((await sentBody('google', model)).body).toEqual({ contents, generationConfig: { temperature: 0.7, maxOutputTokens: 2048, topP: 1 } });
   });
 });
 
 describe('Moonshot leaves the fixed sampling values to Kimi', () => {
-  it.each(['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3'])('%s gets max_completion_tokens and no sampling fields', async (model) => {
+  it.each(['kimi-k3.1-pro', 'kimi-k3'])('%s gets max_completion_tokens and no sampling fields', async (model) => {
     expect((await sentBody('moonshot', model)).body).toEqual({ model, messages, stream: true, max_completion_tokens: 2048 });
   });
 

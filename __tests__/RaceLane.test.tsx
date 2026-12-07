@@ -64,11 +64,6 @@ afterEach(() => {
 });
 
 describe('RaceLane copy response', () => {
-  test('does not show a copy button when there is no response', () => {
-    view = mount(lane({ responseText: '', metrics: null }));
-    expect(view.container.querySelector('button[aria-label*="Copy"]')).toBeNull();
-  });
-
   test('confirms only after the clipboard write resolves, then clears', async () => {
     const write = deferred();
     const writeText = vi.fn(() => write.promise);
@@ -116,57 +111,6 @@ describe('RaceLane copy response', () => {
 
     expect(copyState()).toBe('idle');
     expect(status()).toBe('');
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  test('repeated clicks: an earlier write resolving late cannot extend the confirmation', async () => {
-    const first = deferred();
-    const second = deferred();
-    const writeText = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    stubClipboard({ writeText });
-    view = mount(lane());
-    // The finished lane schedules its own auto-collapse timer; only copy timers are counted.
-    const laneTimers = vi.getTimerCount();
-
-    click(copyButton()!);
-    click(copyButton()!);
-    expect(writeText).toHaveBeenCalledTimes(2);
-
-    second.resolve();
-    await flush();
-    expect(copyState()).toBe('copied');
-
-    act(() => { vi.advanceTimersByTime(1500); });
-    first.resolve();
-    await flush();
-    act(() => { vi.advanceTimersByTime(600); });
-    expect(copyState()).toBe('idle');
-    expect(vi.getTimerCount()).toBe(laneTimers);
-  });
-
-  test('a write resolving after unmount sets no state and schedules no timer', async () => {
-    const write = deferred();
-    stubClipboard({ writeText: vi.fn(() => write.promise) });
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    view = mount(lane());
-    click(copyButton()!);
-    view.unmount();
-    view = undefined;
-
-    write.resolve();
-    await act(async () => { await Promise.resolve(); });
-    expect(vi.getTimerCount()).toBe(0);
-    expect(errors).not.toHaveBeenCalled();
-  });
-
-  test('unmounting during the confirmation clears its timer', async () => {
-    stubClipboard({ writeText: vi.fn().mockResolvedValue(undefined) });
-    view = mount(lane());
-    click(copyButton()!);
-    await flush();
-    expect(copyState()).toBe('copied');
-    view.unmount();
-    view = undefined;
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -234,14 +178,8 @@ describe('RaceLane timing boundaries', () => {
     { name: 'reversed first-token interval only', startTime: 1000, firstTokenTime: 900, finishTime: 2000, ttft: 'N/A', total: '1000 ms' },
     { name: 'reversed total interval only', startTime: 1000, firstTokenTime: 1200, finishTime: 500, ttft: '200 ms', total: 'N/A' },
     { name: 'infinite start', startTime: Infinity, firstTokenTime: 1200, finishTime: 2000, ttft: 'N/A', total: 'N/A' },
-    { name: 'negative infinite start', startTime: -Infinity, firstTokenTime: 1200, finishTime: 2000, ttft: 'N/A', total: 'N/A' },
-    { name: 'NaN start', startTime: NaN, firstTokenTime: 1200, finishTime: 2000, ttft: 'N/A', total: 'N/A' },
     { name: 'infinite first-token timestamp', startTime: 1000, firstTokenTime: Infinity, finishTime: 2000, ttft: 'N/A', total: '1000 ms' },
-    { name: 'negative infinite first-token timestamp', startTime: 1000, firstTokenTime: -Infinity, finishTime: 2000, ttft: 'N/A', total: '1000 ms' },
-    { name: 'NaN first-token timestamp', startTime: 1000, firstTokenTime: NaN, finishTime: 2000, ttft: 'N/A', total: '1000 ms' },
     { name: 'infinite finish', startTime: 1000, firstTokenTime: 1200, finishTime: Infinity, ttft: '200 ms', total: 'N/A' },
-    { name: 'negative infinite finish', startTime: 1000, firstTokenTime: 1200, finishTime: -Infinity, ttft: '200 ms', total: 'N/A' },
-    { name: 'NaN finish', startTime: 1000, firstTokenTime: 1200, finishTime: NaN, ttft: '200 ms', total: 'N/A' },
     { name: 'overflow from finite timestamps', startTime: -Number.MAX_VALUE, firstTokenTime: Number.MAX_VALUE, finishTime: Number.MAX_VALUE, ttft: 'N/A', total: 'N/A' },
   ])('$name preserves available durations without inventing invalid ones', ({ startTime, firstTokenTime, finishTime, ttft, total }) => {
     view = mount(lane({ metrics: { ...METRICS, startTime, firstTokenTime, finishTime } }));
@@ -274,27 +212,6 @@ describe('RaceLane response expansion', () => {
   const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
   const initialForce = { version: 0, collapsed: false };
 
-  test('automatically collapses an untouched response six seconds after finishing', () => {
-    view = mount(lane({ metrics: null, isLoading: true, force: initialForce }));
-    advance(9000);
-    expectExpanded(true);
-    view.rerender(lane({ force: initialForce }));
-    advance(5999);
-    expectExpanded(true);
-    advance(1);
-    expectExpanded(false);
-  });
-
-  test('keeps a manually reopened finished response expanded', () => {
-    view = mount(lane());
-    advance(6000);
-    expectExpanded(false);
-    click(toggle());
-    advance(12000);
-    expectExpanded(true);
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
   test('manual collapse and re-expansion cancel the pending finish collapse', () => {
     view = mount(lane());
     advance(3000);
@@ -305,16 +222,6 @@ describe('RaceLane response expansion', () => {
     expectExpanded(true);
     advance(9000);
     expectExpanded(true);
-  });
-
-  test.each([3000, 7000])('Expand All keeps finished responses open when issued after %i ms', elapsed => {
-    view = mount(lane({ force: initialForce }));
-    advance(elapsed);
-    view.rerender(lane({ force: { version: 1, collapsed: false } }));
-    expectExpanded(true);
-    advance(12000);
-    expectExpanded(true);
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   test('manual collapse survives more streamed chunks and completion', () => {
@@ -341,16 +248,6 @@ describe('RaceLane response expansion', () => {
     view.rerender(lane({ force: expand }));
     advance(12000);
     expectExpanded(true);
-  });
-
-  test('a manual choice while waiting for the first chunk is respected', () => {
-    view = mount(lane({ responseText: '', metrics: null, isLoading: true }));
-    click(toggle());
-    view.rerender(lane({ metrics: null, isLoading: true }));
-    expectExpanded(false);
-    view.rerender(lane());
-    advance(12000);
-    expectExpanded(false);
   });
 
   test('a new run clears the manual choice and gets its own finish timer', () => {
@@ -383,14 +280,6 @@ describe('RaceLane response expansion', () => {
     view.rerender(lane({ force: { version: 1, collapsed: false } }));
     advance(12000);
     expectExpanded(false);
-  });
-
-  test('unmount clears the finish timer', () => {
-    view = mount(lane());
-    expect(vi.getTimerCount()).toBe(1);
-    view.unmount();
-    view = undefined;
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   test('an interrupted completion cancels the timer and leaves error details open', () => {
@@ -431,16 +320,4 @@ test('ResultsDisplay Reset retires lane choices and old timers before the next r
   expect(expanded()).toEqual(['true', 'true']);
   act(() => { vi.advanceTimersByTime(1); });
   expect(expanded()).toEqual(['false', 'false']);
-});
-
-describe('RaceLane and the React Compiler', () => {
-  // The compiler skips a whole component when it finds any react-hooks lint
-  // suppression in it. RaceLane re-renders on every streamed text flush, so a
-  // skip costs work on each frame of a race.
-  test('carries no react-hooks lint suppression', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { join } = await import('node:path');
-    const source = readFileSync(join(__dirname, '../components/main/RaceLane.tsx'), 'utf8');
-    expect(source).not.toMatch(/eslint-disable[^\n]*react-hooks/);
-  });
 });

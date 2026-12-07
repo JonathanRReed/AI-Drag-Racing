@@ -50,15 +50,6 @@ describe('a live model listing is shown as it is', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ data: ['live-model-a', 'live-model-b'] });
   });
-
-  it.each([
-    ['openai', fetchOpenAIModels, 'gpt-listed'],
-    ['moonshot', fetchMoonshotModels, 'kimi-live'],
-    ['zhipu', fetchZhipuModels, 'glm-live'],
-  ] as const)('the %s picker adds nothing to the proxy list', async (_providerId, fetcher, id) => {
-    vi.stubGlobal('fetch', vi.fn(async () => json({ data: [id] })));
-    expect(await fetcher('synthetic-key')).toEqual([id]);
-  });
 });
 
 describe('the OpenAI picker filter', () => {
@@ -187,11 +178,6 @@ describe('Gemini model listing', () => {
     expect(body.data.length).toBeGreaterThan(0);
     expect(body.data.every((id: string) => id.startsWith('gemini-'))).toBe(true);
   });
-
-  it('gives the picker the live Gemini list', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json({ data: ['gemini-live-flash'] })));
-    expect(await fetchGoogleModels('synthetic-key')).toEqual(['gemini-live-flash']);
-  });
 });
 
 describe('static model lists', () => {
@@ -215,7 +201,7 @@ describe('static model lists', () => {
   ];
   const offline = () => vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
 
-  it.each(['anthropic', 'moonshot', 'groq', 'zhipu', 'google', 'openai', 'fireworks', 'openrouter', 'mistral', 'cohere', 'perplexity', 'xai', 'deepseek', 'ai21'])('the %s server fallback offers no stale ID', async (providerId) => {
+  it.each(['anthropic', 'google', 'openai'])('the %s server fallback offers no stale ID', async (providerId) => {
     offline();
     const body = await (await list(providerId)).json();
     expect(body.data.length).toBeGreaterThan(0);

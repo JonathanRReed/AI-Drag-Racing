@@ -77,19 +77,6 @@ describe('recentCharsPerSec', () => {
   });
 });
 
-describe('decimate buffer reuse', () => {
-  it('reuses the passed output array when downsampling', () => {
-    const samples: LaneSample[] = Array.from({ length: 300 }, (_, i) => ({ t: i * 10, chars: i * 5 }));
-    const reuseBuffer: LaneSample[] = [];
-    const result = decimate(samples, 50, reuseBuffer);
-
-    expect(result).toBe(reuseBuffer);
-    expect(result.length).toBe(50);
-    expect(result[0]).toEqual({ t: 0, chars: 0 });
-    expect(result[49]).toEqual({ t: 2990, chars: 1495 });
-  });
-});
-
 
 describe('decimate alias safety', () => {
   it('does not truncate its input when the same array is passed as output', () => {

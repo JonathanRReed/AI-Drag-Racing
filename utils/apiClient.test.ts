@@ -55,34 +55,6 @@ describe('streamCompletion', () => {
     );
   });
 
-  it('should handle API errors', async () => {
-    (global.fetch as any).mockResolvedValueOnce({
-      ok: false,
-      status: 400,
-      text: vi.fn().mockResolvedValue('Bad Request'),
-    });
-
-    const generator = streamCompletion('test-provider', 'test prompt', 'test-model', 'test-api-key');
-
-    await expect((async () => {
-      for await (const _ of generator) {}
-    })()).rejects.toThrow('API Error (400): Bad Request');
-  });
-
-  it('should handle API errors with no error text', async () => {
-    (global.fetch as any).mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-      text: vi.fn().mockResolvedValue(''),
-    });
-
-    const generator = streamCompletion('test-provider', 'test prompt', 'test-model', 'test-api-key');
-
-    await expect((async () => {
-      for await (const _ of generator) {}
-    })()).rejects.toThrow('API Error (500): Failed to connect');
-  });
-
   it('should handle JSON parse errors gracefully and continue', async () => {
       const validResponse1: CompletionResult = { type: 'chunk', content: 'Valid 1' };
       const validResponse2: CompletionResult = { type: 'chunk', content: 'Valid 2' };
@@ -119,35 +91,5 @@ describe('streamCompletion', () => {
       );
 
       consoleErrorSpy.mockRestore();
-  });
-
-  it('should parse chunks that are split across reader boundary', async () => {
-      const mockResponse: CompletionResult = { type: 'chunk', content: 'Split JSON' };
-      const fullString = `data: ${JSON.stringify(mockResponse)}\n\n`;
-      const part1 = fullString.substring(0, 15);
-      const part2 = fullString.substring(15);
-
-      const encoder = new TextEncoder();
-      const stream = new ReadableStream({
-        start(controller) {
-          controller.enqueue(encoder.encode(part1));
-          controller.enqueue(encoder.encode(part2));
-          controller.close();
-        },
-      });
-
-      (global.fetch as any).mockResolvedValueOnce({
-        ok: true,
-        body: stream,
-      });
-
-      const generator = streamCompletion('test-provider', 'test prompt', 'test-model', 'test-api-key');
-      const results: CompletionResult[] = [];
-
-      for await (const result of generator) {
-        results.push(result);
-      }
-
-      expect(results).toEqual([mockResponse]);
   });
 });

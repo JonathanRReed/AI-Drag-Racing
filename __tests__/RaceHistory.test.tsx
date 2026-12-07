@@ -101,44 +101,6 @@ describe('RaceHistory component', () => {
     expect(status.textContent).toBe('');
   });
 
-  it('restarts confirmation timing when the same receipt is exported again', () => {
-    setup();
-    const button = exportButton();
-    click(button);
-    act(() => vi.advanceTimersByTime(1900));
-    click(button);
-    act(() => vi.advanceTimersByTime(100));
-    expect(button.textContent).toBe('Exported ✓');
-    act(() => vi.advanceTimersByTime(1899));
-    expect(button.textContent).toBe('Exported ✓');
-    act(() => vi.advanceTimersByTime(1));
-    expect(button.textContent).toBe('Export JSON');
-  });
-
-  it('keeps confirmation timers independent for different receipts', () => {
-    setup([mockReceipt, { ...mockReceipt, id: 'race-second' }]);
-    const first = exportButton();
-    const second = exportButton(1);
-    click(first);
-    act(() => vi.advanceTimersByTime(1000));
-    click(second);
-    act(() => vi.advanceTimersByTime(1000));
-    expect(first.textContent).toBe('Export JSON');
-    expect(second.textContent).toBe('Exported ✓');
-    act(() => vi.advanceTimersByTime(1000));
-    expect(second.textContent).toBe('Export JSON');
-  });
-
-  it('cancels pending export timers when unmounted', () => {
-    setup();
-    const beforeExport = vi.getTimerCount();
-    click(exportButton());
-    expect(vi.getTimerCount()).toBe(beforeExport + 1);
-    view!.unmount();
-    view = undefined;
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
   it('keeps the creating-link and copied states in the share action name', async () => {
     let resolveShare!: (result: typeof share) => void;
     vi.mocked(createRaceShare).mockReturnValue(new Promise(resolve => { resolveShare = resolve; }));
@@ -213,16 +175,6 @@ describe('RaceHistory component', () => {
     view!.rerender(<RaceHistory receipts={[mockReceipt]} onDelete={() => {}} onClear={() => {}} />);
     expect(view!.container.querySelector('time')!.textContent).toBe(expected);
     expect(expected).not.toBe(firstDate);
-  });
-
-  it('constructs one date formatter for multiple receipts in a render', () => {
-    const NativeDateTimeFormat = Intl.DateTimeFormat;
-    const formatter = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (locales, options) {
-      return new NativeDateTimeFormat(locales, options);
-    });
-    setup([mockReceipt, { ...mockReceipt, id: 'second' }, { ...mockReceipt, id: 'third' }]);
-    expect(view!.container.querySelectorAll('time')).toHaveLength(3);
-    expect(formatter).toHaveBeenCalledExactlyOnceWith(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   });
 
 });

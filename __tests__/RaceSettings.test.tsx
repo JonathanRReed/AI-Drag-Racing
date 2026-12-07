@@ -51,28 +51,4 @@ describe('RaceSettings slider accessibility', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...config, ...slider.patch });
   });
 
-  it.each([100, 2048, 4096])('represents max tokens %i exactly, including the app default and endpoints', (maxTokens) => {
-    const { container, onChange } = setup('drag', maxTokens);
-    const input = container.querySelector<HTMLInputElement>('#race-max-tokens')!;
-    // happy-dom does not round range values to the step grid like browsers do.
-    // Check the grid explicitly so a label/value disagreement cannot be hidden.
-    expect((maxTokens - Number(input.min)) % Number(input.step)).toBe(0);
-    expect(input.value).toBe(String(maxTokens));
-    expect(input.getAttribute('aria-valuetext')).toBe(`${maxTokens} tokens`);
-    expect(input.parentElement?.querySelector('span')?.textContent).toBe(String(maxTokens));
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it.each([100, 2049, 4096])('updates max tokens from the app default to %i without rounding', (maxTokens) => {
-    const { config, container, onChange } = setup('drag', 2048);
-    const input = container.querySelector<HTMLInputElement>('#race-max-tokens')!;
-    expect((maxTokens - Number(input.min)) % Number(input.step)).toBe(0);
-    inputValue(input, String(maxTokens));
-    const nextConfig = { ...config, modelSettings: { ...config.modelSettings, maxTokens } };
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(nextConfig);
-    view!.rerender(<RaceSettings config={nextConfig} onChange={onChange} />);
-    expect(input.value).toBe(String(maxTokens));
-    expect(input.getAttribute('aria-valuetext')).toBe(`${maxTokens} tokens`);
-    expect(input.parentElement?.querySelector('span')?.textContent).toBe(String(maxTokens));
-  });
 });

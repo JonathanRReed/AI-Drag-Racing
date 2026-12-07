@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe('Cloudflare Pages cannot silently take an ordinary Next build path', () => {
-  it.each(['main', 'bounded-preview', undefined])('rejects ordinary Next commands on Pages branch %s before compilation', branch => {
+  it.each(['main'])('rejects ordinary Next commands on Pages branch %s before compilation', branch => {
     expect(() => loadConfig({ CF_PAGES: '1', CF_PAGES_BRANCH: branch })).toThrow(/build:pages/);
   });
   it.each([

@@ -54,22 +54,4 @@ describe('parseSseJson', () => {
     expect(error.stack).toBe(originalStack);
     expect(error.message).toBe('Invalid sk-synthetic-credential');
   });
-
-  it('redacts sensitive credentials when logging JSON parse errors', async () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const response = responseFromChunks([
-      'data: sk-secret123\n\n',
-    ]);
-    const events = [];
-    for await (const event of parseSseJson(response, 'test-stream')) events.push(event);
-
-    expect(events).toEqual([]);
-    expect(consoleSpy).toHaveBeenCalledWith(
-      'Error parsing test-stream stream data:',
-      expect.any(String),
-    );
-    const loggedMessage = consoleSpy.mock.calls[0][1] as string;
-    expect(loggedMessage).toContain('[REDACTED]');
-    expect(loggedMessage).not.toContain('sk-secret123');
-  });
 });

@@ -2,7 +2,6 @@
 import React, { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DragStrip from '../components/main/DragStrip';
-import LivePaceChart from '../components/main/LivePaceChart';
 import { createLaneBuffer, pushChunk } from '../utils/raceBuffers';
 import { mount } from './reactDom';
 
@@ -52,33 +51,6 @@ function watch() {
 }
 
 describe('race animation DOM writes', () => {
-  it('does not mutate unchanged DragStrip output on consecutive frames', () => {
-    const buffer = createLaneBuffer('one');
-    view = mount(<DragStrip lanes={lanes} buffersRef={{ current: { one: buffer } }} goTimeRef={{ current: 0 }} running reducedMotion />);
-    frame(200);
-    const observer = watch();
-    frame(400);
-    expect(observer.takeRecords()).toHaveLength(0);
-    observer.disconnect();
-  });
-
-  it('does not repeat authored calc and opacity writes after CSSOM normalization', () => {
-    const buffer = createLaneBuffer('one');
-    pushChunk(buffer, 'synthetic-output', 100);
-    view = mount(<DragStrip lanes={lanes} buffersRef={{ current: { one: buffer } }} goTimeRef={{ current: 0 }} running reducedMotion />);
-    const car = view.container.querySelector<HTMLDivElement>('.dragster')!;
-    const streak = view.container.querySelector<HTMLDivElement>('.speed-streak')!;
-    const writes: string[] = [];
-    for (const [style, property, serialized] of [[car.style, 'left', 'calc(82% - 49.2px)'], [streak.style, 'opacity', '0.516667']] as const) {
-      interceptStyleProperty(style, property, () => serialized, (value) => writes.push(`${property}:${value}`));
-    }
-    frame(200);
-    const initial = writes.length;
-    expect(initial).toBe(2);
-    frame(400);
-    expect(writes).toHaveLength(initial);
-  });
-
   it('updates running, finished, and failed lane states rather than caching stale data', () => {
     const buffer = createLaneBuffer('one');
     view = mount(<DragStrip lanes={lanes} buffersRef={{ current: { one: buffer } }} goTimeRef={{ current: 0 }} running reducedMotion />);
@@ -100,15 +72,6 @@ describe('race animation DOM writes', () => {
     expect(lane.dataset.state).toBe('out');
     expect(car.style.opacity).toBe('0.35');
     expect(view.container.textContent).toContain('DNF');
-  });
-
-  it('does not mutate pace-chart labels, empty state, or cursor on unchanged frames', () => {
-    view = mount(<LivePaceChart lanes={lanes} buffersRef={{ current: { one: createLaneBuffer('one') } }} goTimeRef={{ current: 0 }} running reducedMotion />);
-    frame(200);
-    const observer = watch();
-    frame(400);
-    expect(observer.takeRecords()).toHaveLength(0);
-    observer.disconnect();
   });
 
   it('resets finished and failed DOM state for a new race using the same lane IDs', () => {

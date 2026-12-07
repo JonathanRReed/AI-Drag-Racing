@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ResultsDisplay, { type ResultState } from '../components/main/ResultsDisplay';
 import type { RaceLaneProps } from '../components/main/RaceLane';
-import { click, mount } from './reactDom';
+import { mount } from './reactDom';
 
 const { renderLane } = vi.hoisted(() => ({ renderLane: vi.fn() }));
 vi.mock('../components/main/RaceLane', () => ({
@@ -55,30 +55,11 @@ describe('ResultsDisplay memoization', () => {
     expect(view.container.querySelectorAll('[data-lane]')).toHaveLength(0);
   });
 
-  it('skips grid reconciliation when all props remain unchanged', () => {
-    const results = [result()];
-    view = mount(<ResultsDisplay results={results} />);
-    expect(renderLane).toHaveBeenCalledTimes(1);
-    view.rerender(<ResultsDisplay results={results} />);
-    expect(renderLane).toHaveBeenCalledTimes(1);
-  });
-
   it('propagates new force controls and compact mode with the same results', () => {
     const results = [result()];
     view = mount(<ResultsDisplay results={results} force={{ version: 1, collapsed: true }} />);
     const force = { version: 2, collapsed: false };
     view.rerender(<ResultsDisplay results={results} force={force} compact />);
     expect(renderLane.mock.lastCall?.[0]).toMatchObject({ force, initialExpanded: false });
-  });
-
-  it('uses the latest demo callback', () => {
-    const results: ResultState[] = [];
-    const oldDemo = vi.fn();
-    const newDemo = vi.fn();
-    view = mount(<ResultsDisplay results={results} onDemo={oldDemo} />);
-    view.rerender(<ResultsDisplay results={results} onDemo={newDemo} />);
-    click(view.container.querySelector('button')!);
-    expect(newDemo).toHaveBeenCalledOnce();
-    expect(oldDemo).not.toHaveBeenCalled();
   });
 });

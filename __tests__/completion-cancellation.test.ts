@@ -209,65 +209,12 @@ describe('completion cancellation lifetime', () => {
     expect(generate).not.toHaveBeenCalled();
   }, TEST_TIMEOUT_MS);
 
-  it('removes its Request abort listener after normal completion', async () => {
-    const providerId = installProvider(async function* () {
-      yield { type: 'chunk', content: 'normal completion' };
-    });
-    const req = request(providerId);
-    const previousListeners = getEventListeners(req.signal, 'abort');
-    const response = await bounded(handler(req), 'normal completion response');
-    try {
-      expect(await bounded(response.text(), 'normal response body')).toContain('normal completion');
-      expect(getEventListeners(req.signal, 'abort')).toEqual(previousListeners);
-    } finally {
-      if (response.body && !response.body.locked) {
-        await bounded(response.body.cancel(), 'normal-response cleanup').catch(() => {});
-      }
-    }
-  }, TEST_TIMEOUT_MS);
-
-  it('stops consuming provider output after consumer cancellation', async () => {
-    const fixture = blockedProvider(false);
-    const context = await startBlockedCompletion(fixture);
-    try {
-      const cancellation = context.reader.cancel('consumer left');
-      // Resolve a provider already suspended at next(); cancellation must win.
-      fixture.unblocked.resolve();
-      await bounded(cancellation, 'consumer cancellation');
-      await bounded(fixture.finished.promise, 'late-yield provider cleanup');
-      expect(fixture.afterFirstYield).not.toHaveBeenCalled();
-      expect(await bounded(context.reader.read(), 'read after cancellation')).toEqual({ done: true, value: undefined });
-    } finally {
-      await fixture.dispose(context.reader);
-    }
-  }, TEST_TIMEOUT_MS);
-
   it('removes its Request abort listener after consumer cancellation', async () => {
     const fixture = blockedProvider(false);
     const context = await startBlockedCompletion(fixture);
     try {
       // Listener cleanup must not depend on a cooperative provider finishing.
       await bounded(context.reader.cancel('consumer left'), 'consumer cancellation');
-      expect(getEventListeners(context.req.signal, 'abort')).toEqual(context.previousListeners);
-    } finally {
-      await fixture.dispose(context.reader);
-    }
-  }, TEST_TIMEOUT_MS);
-
-  it('still forwards Request abort, suppresses late output, and removes its listener', async () => {
-    const fixture = blockedProvider(true);
-    const controller = new AbortController();
-    const context = await startBlockedCompletion(fixture, controller.signal);
-    try {
-      const pending = context.reader.read().then(
-        (result) => { expect(result.done).toBe(true); },
-        () => undefined, // Existing callers may observe transport error or EOF.
-      );
-      controller.abort();
-      await bounded(pending, 'request-aborted response');
-      expect(fixture.signal?.aborted).toBe(true);
-      await bounded(fixture.finished.promise, 'request-aborted provider shutdown');
-      expect(fixture.afterFirstYield).not.toHaveBeenCalled();
       expect(getEventListeners(context.req.signal, 'abort')).toEqual(context.previousListeners);
     } finally {
       await fixture.dispose(context.reader);

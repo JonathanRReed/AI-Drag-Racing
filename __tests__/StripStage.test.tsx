@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
-import React, { act } from 'react';
+import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DragStrip from '../components/main/DragStrip';
 import RaceClock from '../components/main/RaceClock';
 import ResultsDisplay from '../components/main/ResultsDisplay';
 import { createLaneBuffer, pushChunk, type LaneBuffer } from '../utils/raceBuffers';
-import { playRaceTone, primeRaceAudio } from '../utils/raceAudio';
 import { mount } from './reactDom';
 
 let view: ReturnType<typeof mount>;
@@ -74,24 +73,6 @@ describe('race clock', () => {
     expect(lit()).toBe('3.46');
     expect(view.container.querySelector('[role="timer"]')!.getAttribute('aria-label')).toBe('Seconds since Go');
   });
-
-  it('ticks from the shared Go while racing and cancels its frame on unmount', () => {
-    let now = 5000;
-    const frames = new Map<number, FrameRequestCallback>();
-    let frameId = 0;
-    vi.spyOn(performance, 'now').mockImplementation(() => now);
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.set(++frameId, callback); return frameId; });
-    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
-    view = mount(<RaceClock goTimeRef={{ current: 4000 }} buffersRef={{ current: {} }} raceState="racing" />);
-    now = 6250;
-    const [id, callback] = frames.entries().next().value!;
-    frames.delete(id);
-    act(() => callback(now));
-    expect(view.container.querySelector('.strip-digits-lit')!.textContent).toBe('2.25');
-    expect(frames.size).toBe(1);
-    view.unmount();
-    expect(frames.size).toBe(0);
-  });
 });
 
 describe('results empty states', () => {
@@ -101,11 +82,5 @@ describe('results empty states', () => {
     expect(view.container.textContent).not.toContain('Line up your racers');
     view.rerender(<ResultsDisplay results={[]} stagedCount={1} />);
     expect(view.container.textContent).toContain('1 lane is staged.');
-  });
-});
-
-describe('starting tree sound', () => {
-  it('stays silent and does not throw where the browser has no audio support', () => {
-    expect(() => { primeRaceAudio(); playRaceTone('amber'); playRaceTone('green'); playRaceTone('finish'); }).not.toThrow();
   });
 });

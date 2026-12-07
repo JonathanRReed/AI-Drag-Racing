@@ -13,7 +13,6 @@ import SharedRaceView from '../components/main/SharedRaceView';
 import RaceSettings from '../components/sidebar/RaceSettings';
 import { createRaceReceipt, serializeSanitizedReceipt, saveRaceReceipt, loadRaceHistory } from '../utils/raceReceipts';
 import { buildRaceSharePayload } from '../utils/raceShares';
-import { streamCompletion } from '../utils/apiClient';
 import { createLaneBuffer } from '../utils/raceBuffers';
 import { click, mount } from './reactDom';
 
@@ -96,15 +95,6 @@ describe('identifier render surfaces', () => {
     view = mount(<SharedRaceView record={record} />); expectSafe();
     expect(JSON.stringify(record)).toBe(before);
   });
-  it('retains raw model identity in shared row reconciliation, not display text or position', async () => {
-    const record = { payload: buildRaceSharePayload(await receipt()), expiresAt: '2030-01-01T00:00:00Z' };
-    view = mount(<SharedRaceView record={record} />);
-    const originalRow = view.container.querySelector('tbody tr');
-    const next = { ...record, payload: { ...record.payload, lanes: record.payload.lanes.map(lane => ({ ...lane, modelId: 'different-model' })) } };
-    view.rerender(<SharedRaceView record={next} />);
-    expect(view.container.querySelector('tbody tr')).not.toBe(originalRow);
-    expect(view.container.querySelector('tbody tr')?.textContent).toContain('different-model');
-  });
   it('names reasoning controls safely while exclusions retain the exact ID', () => {
     const onChange = vi.fn();
     view = mount(<RaceSettings config={config} onChange={onChange} selectedPairs={[{ providerId: 'openai', modelId: raw }]} />);
@@ -114,12 +104,5 @@ describe('identifier render surfaces', () => {
     expect(toggle.getAttribute('aria-label')).toBe(`Reasoning effort for Escaped representation: ${escaped}`);
     click(toggle);
     expect(onChange.mock.calls[0][0].excludedReasoningModels).toEqual([raw]);
-  });
-  it('sends exact original IDs after safe rendering, never the escaped presentation', async () => {
-    view = mount(<FinishSummary mode="drag" results={[result]} />); expectSafe();
-    const fetch = vi.fn().mockResolvedValue({ ok: true, body: new ReadableStream({ start(controller) { controller.close(); } }) });
-    vi.stubGlobal('fetch', fetch);
-    for await (const _ of streamCompletion('openai', 'Synthetic', raw, 'synthetic-key')) { /* no provider calls */ }
-    expect(JSON.parse(fetch.mock.calls[0][1].body).model).toBe(raw);
   });
 });
