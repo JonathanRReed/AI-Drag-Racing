@@ -31,7 +31,7 @@ export default function Privacy() {
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               '@context': 'https://schema.org',
-              '@type': 'PrivacyPolicy',
+              '@type': 'WebPage',
               name: 'AI Drag Racing Privacy Policy',
               description:
                 'How AI Drag Racing handles your API keys, prompts, local race receipts, and optional 30-day share links.',
