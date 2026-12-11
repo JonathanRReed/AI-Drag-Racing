@@ -18,6 +18,7 @@ export default function Privacy() {
           property="og:description"
           content="How AI Drag Racing handles your API keys, prompts, local race receipts, and optional 30-day share links."
         />
+        <meta property="og:url" content="https://ai-dragrace.jonathanrreed.com/privacy" />
         <meta property="og:image" content="https://ai-dragrace.jonathanrreed.com/social-card.png" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Privacy | AI Drag Racing" />

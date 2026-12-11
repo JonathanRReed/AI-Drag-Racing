@@ -18,6 +18,7 @@ export default function About() {
           property="og:description"
           content="AI Drag Racing lets you run the same prompt across AI models in your browser and compare response time, throughput, and output side by side. Built by Jonathan R. Reed."
         />
+        <meta property="og:url" content="https://ai-dragrace.jonathanrreed.com/about" />
         <meta property="og:image" content="https://ai-dragrace.jonathanrreed.com/social-card.png" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="About AI Drag Racing | Jonathan R. Reed" />

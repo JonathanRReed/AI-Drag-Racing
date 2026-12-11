@@ -18,6 +18,7 @@ export default function Subprocessors() {
           property="og:description"
           content="Hosting, API routing, local key storage, and 30-day share links for AI Drag Racing."
         />
+        <meta property="og:url" content="https://ai-dragrace.jonathanrreed.com/subprocessors" />
         <meta property="og:image" content="https://ai-dragrace.jonathanrreed.com/social-card.png" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Subprocessor Disclosure | AI Drag Racing" />
