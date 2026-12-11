@@ -11,3 +11,15 @@ https://ai-provider-api-latency-tester.pages.dev/*
 
 https://:version.ai-provider-api-latency-tester.pages.dev/*
   X-Robots-Tag: noindex
+
+/fonts/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/provider-icons/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/Favicon/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/site-theme.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

@@ -18,6 +18,7 @@ export default function Contact() {
           property="og:description"
           content="Get in touch with Jonathan R. Reed about AI Drag Racing bugs, provider issues, or feedback."
         />
+        <meta property="og:url" content="https://ai-dragrace.jonathanrreed.com/contact" />
         <meta property="og:image" content="https://ai-dragrace.jonathanrreed.com/social-card.png" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Contact | AI Drag Racing" />

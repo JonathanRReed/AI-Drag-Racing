@@ -52,7 +52,8 @@ const IconImg: React.FC<{
       width={width}
       height={height}
       className={className}
-      loading="eager"
+      loading="lazy"
+      decoding="async"
       aria-hidden={ariaHidden}
       onError={() => setIndex((i) => i + 1)}
     />
