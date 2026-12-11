@@ -6,6 +6,7 @@ import { useRouter } from 'next/router';
 import MainLayout from '../components/layout/MainLayout';
 import ProviderList from '../components/sidebar/ProviderList';
 import PromptInput from '../components/main/PromptInput';
+import LineupGuide from '../components/main/LineupGuide';
 import type { ResultState } from '../components/main/ResultsDisplay';
 import { streamCompletion } from '../utils/apiClient';
 import { createRaceDeadline, waitForRaceDelay } from '../utils/raceDeadline';
@@ -34,9 +35,9 @@ import {
   type ReceiptLaneInput,
 } from '../utils/raceReceipts';
 
-// The lineup guide and lane cards are server-rendered (no `ssr: false`), so the first paint
-// already has the page's shape. Only the canvas and rAF-driven views are client-only.
-const ResultsDisplay = dynamic(() => import('../components/main/ResultsDisplay'));
+// The lineup guide is server-rendered directly via LineupGuide so initial load
+// does not download ResultsDisplay and RaceLane until a race produces results.
+const ResultsDisplay = dynamic(() => import('../components/main/ResultsDisplay'), { ssr: false });
 const ComparisonCharts = dynamic(() => import('../components/ComparisonCharts'), { ssr: false });
 const LivePaceChart = dynamic(() => import('../components/main/LivePaceChart'), { ssr: false });
 const DragStrip = dynamic(() => import('../components/main/DragStrip'), { ssr: false });
@@ -350,6 +351,10 @@ export default function Home() {
         : [],
     [stagedSig]
   );
+  const hasStagedLanes = stagedLanes.length > 0;
+  useEffect(() => {
+    if (hasStagedLanes) void import('../components/main/ResultsDisplay').catch(() => {});
+  }, [hasStagedLanes]);
   const hasRace = state.results.length > 0;
   // Charts can only be shown once a race has results.
   const shownTab = activeTab === 'charts' && hasRace ? 'charts' : 'results';
@@ -1190,7 +1195,11 @@ export default function Home() {
           <div id="race-panel-results" role="tabpanel" aria-labelledby="race-tab-results" className="race-panel" hidden={shownTab !== 'results'}>
             {shownTab === 'results' && (
               <>
-                <ResultsDisplay results={state.results} hideFailed={hideFailed} force={force} compact={showStage} stagedCount={stagedLanes.length} />
+                {hasRace ? (
+                  <ResultsDisplay results={state.results} hideFailed={hideFailed} force={force} compact={showStage} stagedCount={stagedLanes.length} />
+                ) : (
+                  <LineupGuide stagedCount={stagedLanes.length} />
+                )}
                 <RaceHistory
                   receipts={history}
                   onDelete={(id) => setHistory(deleteRaceReceipt(window.localStorage, id))}
