@@ -43,6 +43,14 @@ describe('drag strip scoreboard', () => {
     expect(view.container.textContent).toContain('1.20s');
   });
 
+  it('uses browser completion when the last chunk arrived earlier', () => {
+    const buffers = { fast: finished('fast', 100), slow: finished('slow', 300) };
+    const completed = [{ ...lanes[0], finishMs: 1500 }, { ...lanes[1], finishMs: 850 }];
+    view = mount(<DragStrip lanes={completed} buffersRef={{ current: buffers }} goTimeRef={{ current: 0 }} running={false} reducedMotion />);
+    expect(laneState().map(row => row.win)).toEqual(['false', 'true']);
+    expect(view.container.querySelector('.strip-digits')?.textContent).toBe('1.50s');
+  });
+
   it('lights no win light in a Time Trial, which ranks by output and not by who stopped first', () => {
     const buffers = { fast: finished('fast', 1200), slow: finished('slow', 3400), dead: finished('dead', 400, true) };
     view = mount(<DragStrip lanes={lanes} buffersRef={{ current: buffers }} goTimeRef={{ current: 0 }} running={false} reducedMotion mode="time_limit" />);

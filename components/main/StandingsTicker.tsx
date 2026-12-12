@@ -54,7 +54,7 @@ function buildRows(
       sublabel: lane.sublabel,
       color: lane.color,
       chars: b?.chars ?? 0,
-      elapsedMs: b?.lastT ?? 0,
+      elapsedMs: lane.finishMs ?? b?.lastT ?? 0,
       done: b?.done ?? false,
       errored: b?.errored ?? false,
       finalOutputTokens: b?.finalOutputTokens ?? null,
@@ -71,6 +71,28 @@ function buildRows(
   return rows;
 }
 
+function rowsEqual(a: Row[], b: Row[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const ra = a[i];
+    const rb = b[i];
+    if (
+      ra.id !== rb.id ||
+      ra.chars !== rb.chars ||
+      ra.elapsedMs !== rb.elapsedMs ||
+      ra.done !== rb.done ||
+      ra.errored !== rb.errored ||
+      ra.finalOutputTokens !== rb.finalOutputTokens ||
+      ra.label !== rb.label ||
+      ra.sublabel !== rb.sublabel ||
+      ra.color !== rb.color
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 const StandingsTicker: React.FC<StandingsTickerProps> = ({
   lanes,
   buffersRef,
@@ -81,37 +103,63 @@ const StandingsTicker: React.FC<StandingsTickerProps> = ({
   const [rows, setRows] = useState<Row[]>(() => buildRows(lanes, buffersRef.current, running, mode));
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
   const prevTops = useRef<Map<string, number>>(new Map());
+  const prevOrderKeyRef = useRef<string>('');
 
   // Sample the buffers on an interval (cheap, ~7/sec) while the race runs.
   useEffect(() => {
-    setRows(buildRows(lanes, buffersRef.current, running, mode));
+    const update = () => {
+      const next = buildRows(lanes, buffersRef.current, running, mode);
+      setRows((prev) => (rowsEqual(prev, next) ? prev : next));
+    };
+    update();
     if (!running) return;
-    const tick = () => setRows(buildRows(lanes, buffersRef.current, running, mode));
-    const id = window.setInterval(tick, 150);
+    const id = window.setInterval(update, 150);
     return () => window.clearInterval(id);
   }, [running, lanes, buffersRef, mode]);
 
+  const orderKey = rows.map((r) => r.id).join('\u0000');
+
   useLayoutEffect(() => {
-    if (reducedMotion) return;
+    if (reducedMotion) {
+      prevOrderKeyRef.current = orderKey;
+      prevTops.current.clear();
+      return;
+    }
+    // Skip forced layout reads when row order has not changed.
+    if (prevOrderKeyRef.current === orderKey && prevTops.current.size === rows.length) {
+      return;
+    }
+    const hadPrev = prevOrderKeyRef.current !== '';
+    prevOrderKeyRef.current = orderKey;
     const newTops = new Map<string, number>();
     rowRefs.current.forEach((el, id) => newTops.set(id, el.getBoundingClientRect().top));
-    newTops.forEach((top, id) => {
-      const prev = prevTops.current.get(id);
-      const el = rowRefs.current.get(id);
-      if (prev != null && el) {
-        const dy = prev - top;
-        if (Math.abs(dy) > 0.5) {
-          el.style.transition = 'none';
-          el.style.transform = `translateY(${dy}px)`;
-          requestAnimationFrame(() => {
-            el.style.transition = 'transform 320ms cubic-bezier(0.16, 1, 0.3, 1)';
-            el.style.transform = '';
-          });
+    if (hadPrev) {
+      newTops.forEach((top, id) => {
+        const prev = prevTops.current.get(id);
+        const el = rowRefs.current.get(id);
+        if (prev != null && el) {
+          const dy = prev - top;
+          if (Math.abs(dy) > 0.5) {
+            el.style.willChange = 'transform';
+            el.style.transition = 'none';
+            el.style.transform = `translateY(${dy}px)`;
+            requestAnimationFrame(() => {
+              el.style.transition = 'transform 320ms cubic-bezier(0.16, 1, 0.3, 1)';
+              el.style.transform = '';
+              el.addEventListener(
+                'transitionend',
+                () => {
+                  el.style.willChange = '';
+                },
+                { once: true }
+              );
+            });
+          }
         }
-      }
-    });
+      });
+    }
     prevTops.current = newTops;
-  }, [rows, reducedMotion]);
+  }, [orderKey, rows.length, reducedMotion]);
 
   const leaderChars = rows.find((r) => !r.errored)?.chars ?? 0;
   const leaderElapsed = rows.find((r) => !r.errored && r.done)?.elapsedMs ?? 0;
@@ -132,8 +180,8 @@ const StandingsTicker: React.FC<StandingsTickerProps> = ({
               }}
               className="standings-row"
               data-errored={r.errored ? 'true' : 'false'}
-              data-first={pos === 1 && !r.errored ? 'true' : 'false'}
-              style={{ willChange: reducedMotion ? 'auto' : 'transform', '--lane': r.color } as React.CSSProperties}
+              data-first={pos === 1 && !r.errored && (r.done || r.chars > 0) ? 'true' : 'false'}
+              style={{ '--lane': r.color } as React.CSSProperties}
             >
               <span className="standings-pos">
                 {r.errored ? <abbr title="Did not finish">DNF</abbr> : pos}
@@ -162,6 +210,7 @@ const StandingsTicker: React.FC<StandingsTickerProps> = ({
                 <span>
                   {r.errored
                     ? ''
+                    : !r.done && !r.chars ? 'Waiting'
                     : rankByFinish && r.done
                       ? pos === 1
                         ? 'fastest finish'
@@ -182,4 +231,4 @@ const StandingsTicker: React.FC<StandingsTickerProps> = ({
   );
 };
 
-export default StandingsTicker;
+export default React.memo(StandingsTicker);

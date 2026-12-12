@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 150" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <g id="wheel" stroke="#91b5d9">
+      <circle r="42" fill="#0c1929" stroke-width="2"/>
+      <circle r="38" stroke-dasharray="22 3 1 3" stroke-width=".8"/>
+      <circle r="32" stroke="#537498"/>
+      <circle r="24" stroke-width="2"/>
+      <circle r="20" stroke-dasharray="1 4"/>
+      <path d="M-17 0H17M0 17V-17M-12-12 12 12M-12 12 12-12" stroke-width="3"/>
+      <circle r="9" fill="#13283f"/><circle r="4" fill="#ffd23f" stroke="none"/>
+    </g>
+  </defs>
+  <g stroke="#82a8cf" opacity=".58" stroke-width=".8">
+    <path d="M2 131H658M48 141H292M526 141H617M103 142V9M571 142V76" stroke-dasharray="6 5"/>
+    <path d="M17 52H149M180 52H271M332 89H480M408 65H629M345 71H507M14 106H69M22 111H48M10 83H51"/>
+    <path d="M178 42V24H277M327 52 347 32H488M405 96 421 80H609"/>
+    <circle cx="279" cy="24" r="2"/><circle cx="490" cy="32" r="2"/><circle cx="611" cy="80" r="2"/>
+  </g>
+  <g stroke="#a5c6e7" stroke-width="1.7">
+    <path d="M37 25 83 95 53 24 114 84 79 21 91 53M27 125 75 101 36 123M76 101 23 124"/>
+    <path fill="#152a41" d="M16 9H77L92 24H30Z"/>
+    <path d="M24 11H75L83 18H30Z" fill="#ffd23f" stroke="none"/>
+    <path fill="#14263c" d="M111 87 146 77H220L282 69 339 85 583 104 628 114V120L117 119Z"/>
+    <path d="M136 112 207 114 242 89 292 113 346 91 390 115 437 97 473 115 504 102 530 116" stroke="#5b7999"/>
+    <path d="M208 80 253 67Q278 41 305 76L327 85H203Z" fill="#0c1a2c"/>
+    <path d="M258 66Q276 43 298 74L291 72Q282 58 273 68Z" fill="#7695b3"/>
+    <path d="M256 68 298 76 315 83H251Z" fill="#ffd23f" stroke="none"/>
+    <path fill="#0b1726" d="M148 53H221V91H151Z"/>
+    <path d="M162 52V39H200L214 49H181V53M155 61H214V78H152M149 86H214M156 65H206M156 71H206"/>
+    <path d="M156 88 143 63M170 88 157 63M184 88 171 63M198 88 185 63" stroke-width="6"/>
+    <path d="M156 88 143 63M170 88 157 63M184 88 171 63M198 88 185 63" stroke="#334e6b" stroke-width="3"/>
+    <path d="M139 100 212 95 240 84 325 87 593 106 622 114 338 96 257 95 215 107 140 110Z" fill="#ffcf33" stroke="none"/>
+    <path d="M329 90 319 97M339 91 329 98M349 92 339 99" stroke="#14263c" stroke-width="4"/>
+    <path d="M614 120 623 111H651V123H612Z" fill="#12263c"/>
+    <path d="M621 119H647" stroke="#ffcf33" stroke-width="3"/>
+    <path d="M240 115H600M167 119H577"/>
+  </g>
+  <use href="#wheel" x="103" y="88"/>
+  <use href="#wheel" transform="translate(571 111) scale(.46)"/>
+</svg>

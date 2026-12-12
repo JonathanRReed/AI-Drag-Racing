@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { formatModelIdentifier, modelIdentifierText } from '../utils/modelIdentifier';
+import { formatModelIdentifier, formatModelIdentifierTitle } from '../utils/modelIdentifier';
 
 function IdentifierPages({ value, className }: { value: string; className?: string }) {
   const [offsets, setOffsets] = useState([0]);
   const label = formatModelIdentifier(value, offsets[offsets.length - 1]);
   const paged = label.offset > 0 || label.hasMore;
   return (
-    <span className={['model-identifier', className, label.needsDetail ? 'model-identifier--detailed' : ''].filter(Boolean).join(' ')} title={modelIdentifierText(value, label.offset)} style={label.needsDetail ? {
+    <span className={['model-identifier', className, label.needsDetail ? 'model-identifier--detailed' : ''].filter(Boolean).join(' ')} title={formatModelIdentifierTitle(label)} style={label.needsDetail ? {
       whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere', minWidth: 0,
     } : undefined}>
       {!label.authoritative && <bdi dir="auto">{label.primary}</bdi>}
@@ -29,7 +29,17 @@ function IdentifierPages({ value, className }: { value: string; className?: stri
   );
 }
 
-export default function ModelIdentifier(props: { value: string; className?: string }) {
+function ModelIdentifier({ value, className }: { value: string; className?: string }) {
+  const label = formatModelIdentifier(value);
+  if (!label.needsDetail) {
+    return (
+      <span className={className ? `model-identifier ${className}` : 'model-identifier'} title={label.primary}>
+        <bdi dir="auto">{label.primary}</bdi>
+      </span>
+    );
+  }
   // A new identifier starts at its first page, without an effect or stale render.
-  return <IdentifierPages key={props.value} {...props} />;
+  return <IdentifierPages key={value} value={value} className={className} />;
 }
+
+export default React.memo(ModelIdentifier);

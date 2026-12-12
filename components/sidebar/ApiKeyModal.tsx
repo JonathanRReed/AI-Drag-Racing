@@ -128,7 +128,11 @@ const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
             type={showKey ? 'text' : 'password'}
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+              event.preventDefault();
+              handleSave();
+            }}
             className="input-glass pr-11 font-mono"
             placeholder="sk-..."
           />

@@ -88,6 +88,11 @@ describe('real Home Time Trial deadline', () => {
     await act(async () => { early.close(); }); await settle();
     await advance(2000); await emit(late, { type: 'chunk', content: '😀abc' }); await advance(2000);
     expect(history()[0].lanes.map(lane => lane.outputCharacters)).toEqual([1, 5]);
+    const rows = view!.container.querySelectorAll('.timing-board li');
+    expect(rows[0].textContent).toContain('short');
+    expect(rows[1].textContent).toContain('Most output');
+    expect(rows[1].textContent).toContain('5 UTF-16 code units');
+    expect(rows[1].getAttribute('data-winner')).toBe('true');
     expect(history()[0].lanes[1].modelId).toBe('org/👩\u200d💻');
     expect(JSON.parse(vi.mocked(fetch).mock.calls[1][1]!.body as string).model).toBe('org/👩\u200d💻');
     expect(view!.container.querySelector('.finish-board-lead bdi')?.textContent).toBe('org/👩\u200d💻');
@@ -113,12 +118,21 @@ describe('real Home Time Trial deadline', () => {
   it.each([false, true])('finishes and cancels a silent body at five seconds (has content=%s)', async hasContent => {
     await setup(); const fixture = bodyFixture(); installBodies(fixture); await start();
     await advance(1000);
+    const board = view!.container.querySelector('.timing-board')!;
+    expect(board.textContent).toContain('Waiting for first token');
     if (hasContent) await emit(fixture, { type: 'chunk', content: 'before' });
     await advance(3999); expect(history()).toHaveLength(0);
+    expect(board.textContent).toContain(hasContent ? 'Streaming' : 'Waiting for first token');
+    if (hasContent) expect(board.querySelector('dd')?.textContent).toBe('1.00 s');
     await advance(1);
     expect(history()).toHaveLength(1);
     expect(history()[0].lanes[0]).toMatchObject({ outputTokens: hasContent ? 1 : 0, timingSource: 'browser-synthetic', browser: { ttftMs: hasContent ? 1000 : null, totalMs: 5000 }, status: 'completed' });
     expect(rendered.results[0].responseText).toBe(hasContent ? 'before' : '');
+    const readings = board.querySelectorAll('dd');
+    expect(readings[0].textContent).toBe(hasContent ? '1.00 s' : 'N/A');
+    expect(readings[1].textContent).toBe('5.00 s');
+    expect(readings[2].textContent).toContain('N/A');
+    expect(readings[2].title).toContain('stream events are not output tokens');
     expect(requests[0].aborted).toBe(true);
     expect(fixture.cancel).toHaveBeenCalledTimes(1); expect(fixture.body.locked).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
@@ -261,6 +275,8 @@ describe('real Home Time Trial deadline', () => {
     await setup(); const fixture = bodyFixture(); installBodies(fixture); await start();
     await advance(1000); await emit(fixture, { type: 'error', message: 'Fixture failure' });
     expect(history()[0].lanes[0]).toMatchObject({ status: 'failed', errorCode: 'provider_error', browser: { totalMs: 1000 } });
+    expect(view!.container.querySelector('.timing-error')?.textContent).toContain('Fixture failure');
+    expect(view!.container.querySelector('.timing-board [data-winner="true"]')).toBeNull();
     expect(requests[0].aborted).toBe(false); expect(vi.getTimerCount()).toBe(0);
     await advance(5000); expect(history()).toHaveLength(1); expect(requests[0].aborted).toBe(false);
   });

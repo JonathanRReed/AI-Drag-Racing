@@ -6,7 +6,7 @@ import { useRouter } from 'next/router';
 import MainLayout from '../components/layout/MainLayout';
 import ProviderList from '../components/sidebar/ProviderList';
 import PromptInput from '../components/main/PromptInput';
-import LineupGuide from '../components/main/LineupGuide';
+import TimingBoard from '../components/main/TimingBoard';
 import type { ResultState } from '../components/main/ResultsDisplay';
 import { streamCompletion } from '../utils/apiClient';
 import { createRaceDeadline, waitForRaceDelay } from '../utils/raceDeadline';
@@ -35,7 +35,7 @@ import {
   type ReceiptLaneInput,
 } from '../utils/raceReceipts';
 
-// The lineup guide is server-rendered directly via LineupGuide so initial load
+// The timing board is server-rendered directly so initial load
 // does not download ResultsDisplay and RaceLane until a race produces results.
 const ResultsDisplay = dynamic(() => import('../components/main/ResultsDisplay'), { ssr: false });
 const ComparisonCharts = dynamic(() => import('../components/ComparisonCharts'), { ssr: false });
@@ -44,7 +44,6 @@ const DragStrip = dynamic(() => import('../components/main/DragStrip'), { ssr: f
 const StandingsTicker = dynamic(() => import('../components/main/StandingsTicker'), { ssr: false });
 
 interface AppState {
-  prompt: string;
   isLoading: boolean;
   apiKeys: Record<string, string>;
   selectedPairs: { providerId: string; modelId: string }[];
@@ -57,7 +56,6 @@ interface AppState {
 }
 
 type AppAction =
-  | { type: 'SET_PROMPT'; payload: string }
   | { type: 'SET_API_KEY'; payload: { providerId: string; apiKey: string } }
   | { type: 'TOGGLE_MODEL_SELECTION'; payload: { providerId: string; modelId: string } }
   | { type: 'CLEAR_PROVIDER_SELECTIONS'; payload: { providerId: string } }
@@ -74,8 +72,86 @@ type AppAction =
   | { type: 'RESET_RACE' }
   | { type: 'SET_RACE_CONFIG'; payload: RaceConfig };
 
+const INITIAL_PROMPT = 'Write a short story about a robot who discovers music.';
+
+const HOME_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://ai-dragrace.jonathanrreed.com/#website",
+      "name": "AI Drag Racing",
+      "description": "Send the same prompt to AI models from your browser and compare real response times. Every run reflects your current route and moment rather than a global ranking.",
+      "url": "https://ai-dragrace.jonathanrreed.com/",
+      "inLanguage": "en-US",
+      "datePublished": "2026-04-21",
+      "dateModified": "2026-09-05",
+      "author": AUTHOR_REF,
+      "publisher": AUTHOR_REF
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://ai-dragrace.jonathanrreed.com/#app",
+      "name": "AI Drag Racing",
+      "url": "https://ai-dragrace.jonathanrreed.com/",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any",
+      "browserRequirements": "Requires JavaScript and your own provider API key, which stays in this browser tab.",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "featureList": [
+        "Time to first token, total time, and tokens per second for one live request per model",
+        "Browser clock and Cloudflare edge clock reported separately",
+        "Multiple models racing from one shared start",
+        "Sanitized local receipts kept in your browser for 30 days, exportable anytime",
+        "Methodology page explaining every clock and what is left out"
+      ],
+      "author": AUTHOR_REF,
+      "isPartOf": { "@id": "https://ai-dragrace.jonathanrreed.com/#website" }
+    },
+    AUTHOR_PERSON
+  ]
+});
+
+// Owns live prompt text locally so typing does not re-render the stage, sidebar, or history.
+const PromptSection = React.memo(function PromptSection({
+  promptRef,
+  onSubmit,
+  isLoading,
+  isCountingDown,
+  disabled,
+  settings,
+}: {
+  promptRef: React.MutableRefObject<string>;
+  onSubmit: () => void;
+  isLoading: boolean;
+  isCountingDown: boolean;
+  disabled: boolean;
+  settings: RaceConfig['modelSettings'];
+}) {
+  const [prompt, setPrompt] = useState(() => promptRef.current);
+  const handlePromptChange = useCallback(
+    (next: string) => {
+      promptRef.current = next;
+      setPrompt(next);
+    },
+    [promptRef]
+  );
+
+  return (
+    <PromptInput
+      prompt={prompt}
+      onPromptChange={handlePromptChange}
+      onSubmit={onSubmit}
+      isLoading={isLoading}
+      isCountingDown={isCountingDown}
+      disabled={disabled}
+      settings={settings}
+    />
+  );
+});
+
 const initialState: AppState = {
-  prompt: 'Write a short story about a robot who discovers music.',
   isLoading: false,
   apiKeys: {},
   selectedPairs: [],
@@ -98,8 +174,6 @@ const initialState: AppState = {
 
 function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
-    case 'SET_PROMPT':
-      return { ...state, prompt: action.payload };
     case 'SET_API_KEY':
       return { ...state, apiKeys: { ...state.apiKeys, [action.payload.providerId]: action.payload.apiKey } };
     case 'TOGGLE_MODEL_SELECTION': {
@@ -229,13 +303,14 @@ export default function Home() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [normalize, setNormalize] = useState(false);
   const [announcement, setAnnouncement] = useState('');
-  const [raceView, setRaceView] = useState<'strip' | 'telemetry'>('strip');
+  const [raceView, setRaceView] = useState<'timing' | 'strip' | 'telemetry'>('timing');
   const [experience, setExperience] = useState<RaceExperience>('quick');
   const [history, setHistory] = useState<RaceReceipt[]>([]);
   // Remounts the strip so a new or reset race never inherits the last one's DOM state.
   const [raceEpoch, setRaceEpoch] = useState(0);
   const [soundOn, setSoundOn] = useState(false);
   const [isDemoRace, setIsDemoRace] = useState(false);
+  const promptRef = useRef<string>(INITIAL_PROMPT);
   const receiptLanesRef = useRef<Record<string, ReceiptLaneInput>>({});
   const edgeRegionRef = useRef<string | null>(null);
   const suggestedModel = typeof router.query.model === 'string' ? router.query.model.trim() : '';
@@ -316,15 +391,16 @@ export default function Home() {
   }, []);
 
   // Per-lane meta for the pace chart + standings. Keyed on a stable signature (ids +
-  // providers + models) so streamed-text commits don't churn the array identity and force
+  // providers + completion times) so streamed-text commits don't churn the array identity and force
   // the chart/strip to re-render mid-race.
-  const laneSig = state.results.map((r) => `${r.id}:${r.providerName}`).join('|');
+  const laneSig = state.results.map((r) => `${r.id}:${r.providerName}:${r.browserTiming?.totalMs}`).join('|');
   const paceLanes = useMemo<PaceLane[]>(
     () =>
       state.results.map((r) => ({
         id: r.id,
         label: getProviderById(r.providerName)?.displayName || r.providerName,
         sublabel: r.modelName,
+        finishMs: r.browserTiming?.totalMs,
         color: getProviderColor(r.providerName).solid,
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -373,13 +449,25 @@ export default function Home() {
   const raceBusy = state.raceState === 'countingDown' || state.raceState === 'racing';
   const startDisabled = stagedLanes.length === 0 || raceBusy;
 
+  const stageRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Bring all lanes into view once at launch. Never move the page as results arrive.
+    if (raceBusy && window.matchMedia?.('(max-width: 1023px)').matches) {
+      stageRef.current?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [raceBusy]);
+
   const handleSetUpLiveRace = useCallback(() => {
     // Phones open the Racers drawer. On wider screens the rail is already there,
-    // so move focus to the first provider's key control instead.
-    window.dispatchEvent(new Event('ai-drag-racing:open-racers'));
+    // so focus the model picker, or a key control if none is ready.
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      window.dispatchEvent(new Event('ai-drag-racing:open-racers'));
+      return;
+    }
     window.requestAnimationFrame(() => {
       const panel = document.querySelector<HTMLElement>('.provider-panel');
-      const target = panel?.querySelector<HTMLElement>('.provider-key-button');
+      const target = panel?.querySelector<HTMLElement>('.provider-model-search')
+        ?? panel?.querySelector<HTMLElement>('.provider-key-button');
       if (!panel || !target) return;
       target.focus({ preventScroll: false });
       panel.dataset.nudge = 'true';
@@ -400,6 +488,7 @@ export default function Home() {
       // Nothing eligible; do nothing (button should be disabled already)
       return;
     }
+    const promptText = promptRef.current;
     const providersToTest = selected;
     abortRef.current?.abort();
     const raceController = new AbortController();
@@ -537,7 +626,7 @@ export default function Home() {
             effectiveSettings.reasoningEffort = undefined;
           }
 
-          const stream = streamCompletion(p.providerId, state.prompt, p.modelId, apiKey, effectiveSettings, streamSignal);
+          const stream = streamCompletion(p.providerId, promptText, p.modelId, apiKey, effectiveSettings, streamSignal);
 
           for await (const result of stream) {
             if (!isCurrentRace()) return;
@@ -631,7 +720,7 @@ export default function Home() {
     const receipt = await createRaceReceipt({
       experience,
       mode,
-      prompt: state.prompt,
+      prompt: promptText,
       edgeRegion: edgeRegionRef.current,
       userAgentFamily: navigator.userAgent.includes('Firefox')
         ? 'Firefox'
@@ -663,7 +752,20 @@ export default function Home() {
     if (!isCurrentRace()) return;
     setHistory(saveRaceReceipt(window.localStorage, receipt));
     dispatch({ type: 'FINISH_COMPARISON' });
-  }, [experience, state.prompt, state.apiKeys, state.selectedPairs, state.enabledProviders, state.raceConfig]);
+  }, [experience, state.apiKeys, state.selectedPairs, state.enabledProviders, state.raceConfig]);
+
+  const handleRaceConfigChange = useCallback(
+    (config: RaceConfig) => dispatch({ type: 'SET_RACE_CONFIG', payload: config }),
+    []
+  );
+  const handleDeleteReceipt = useCallback(
+    (id: string) => setHistory(deleteRaceReceipt(window.localStorage, id)),
+    []
+  );
+  const handleClearHistory = useCallback(() => {
+    clearRaceHistory(window.localStorage);
+    setHistory([]);
+  }, []);
 
   // Simulated test race — no API keys, no network. Drives the exact same render path
   // (buffers, countdown, podium) with synthetic streams so the visualization can be tried.
@@ -825,92 +927,16 @@ export default function Home() {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@graph": [
-                {
-                  "@type": "WebSite",
-                  "@id": "https://ai-dragrace.jonathanrreed.com/#website",
-                  "name": "AI Drag Racing",
-                  "description": "Send the same prompt to AI models from your browser and compare real response times. Every run reflects your current route and moment rather than a global ranking.",
-                  "url": "https://ai-dragrace.jonathanrreed.com/",
-                  "inLanguage": "en-US",
-                  "datePublished": "2026-04-21",
-                  "dateModified": "2026-09-05",
-                  "author": AUTHOR_REF,
-                  "publisher": AUTHOR_REF
-                },
-                {
-                  "@type": "WebApplication",
-                  "@id": "https://ai-dragrace.jonathanrreed.com/#app",
-                  "name": "AI Drag Racing",
-                  "url": "https://ai-dragrace.jonathanrreed.com/",
-                  "applicationCategory": "DeveloperApplication",
-                  "operatingSystem": "Any",
-                  "browserRequirements": "Requires JavaScript and your own provider API key, which stays in this browser tab.",
-                  "isAccessibleForFree": true,
-                  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-                  "featureList": [
-                    "Time to first token, total time, and tokens per second for one live request per model",
-                    "Browser clock and Cloudflare edge clock reported separately",
-                    "Multiple models racing from one shared start",
-                    "Sanitized local receipts kept in your browser for 30 days, exportable anytime",
-                    "Methodology page explaining every clock and what is left out"
-                  ],
-                  "author": AUTHOR_REF,
-                  "isPartOf": { "@id": "https://ai-dragrace.jonathanrreed.com/#website" }
-                },
-                AUTHOR_PERSON
-              ]
-            })
+            __html: HOME_JSON_LD
           }}
         />
 
+        <link rel="preload" href="/dragster.svg" as="image" type="image/svg+xml" />
         <link rel="icon" href="/Favicon/favicon.ico" sizes="any" />
       </Head>
       <MainLayout
         sidebar={
           <div className="rail">
-            <PromptInput
-              prompt={state.prompt}
-              onPromptChange={(p) => dispatch({ type: 'SET_PROMPT', payload: p })}
-              onSubmit={handleRunComparison}
-              isLoading={state.isLoading}
-              isCountingDown={state.raceState === 'countingDown'}
-              disabled={startDisabled}
-            />
-            <div className="experience-switch" role="group" aria-label="Race experience">
-              <button
-                type="button"
-                className={experience === 'quick' ? 'is-active' : ''}
-                aria-pressed={experience === 'quick'}
-                onClick={() => setExperience('quick')}
-              >
-                <strong>Quick Race</strong>
-                <span>One live comparison</span>
-              </button>
-              <button
-                type="button"
-                className={experience === 'lab' ? 'is-active' : ''}
-                aria-pressed={experience === 'lab'}
-                onClick={() => setExperience('lab')}
-              >
-                <strong>Experiment Lab</strong>
-                <span>Controlled settings</span>
-              </button>
-            </div>
-            {experience === 'lab' ? (
-              <RaceSettings
-                config={state.raceConfig}
-                onChange={(config) => dispatch({ type: 'SET_RACE_CONFIG', payload: config })}
-                selectedPairs={state.selectedPairs}
-              />
-            ) : (
-              <div className="quick-race-note">
-                Quick Race uses the same settings in every lane: temperature {state.raceConfig.modelSettings.temperature.toFixed(1)},
-                {' '}max {state.raceConfig.modelSettings.maxTokens} tokens, top p {state.raceConfig.modelSettings.topP.toFixed(1)}.
-              </div>
-            )}
             {suggestedModel && (
               <div className="race-model-handoff" role="status">
                 <span>From AI Stats</span>
@@ -926,7 +952,7 @@ export default function Home() {
                 </button>
               </div>
             )}
-            <div className="panel rail-racers">
+            <div className="rail-racers">
               <ProviderList
                 apiKeys={state.apiKeys}
                 dispatch={dispatch}
@@ -939,34 +965,50 @@ export default function Home() {
         }
       >
         <header className="race-hero">
-          <div className="race-hero-copy">
-            <h1 className="race-hero-title">See how fast a model responds from here.</h1>
-            <p className="race-hero-lead">
-              Send the same prompt to a few AI models and see how fast they respond from your own browser. Every run
-              depends on your connection, your prompt, and how busy each provider is right now.
-            </p>
-          </div>
-          <div className="race-hero-actions">
+          <h1 className="race-hero-title">Compare AI model speed</h1>
+          <div className="experience-switch" role="group" aria-label="Race experience">
             <button
               type="button"
-              className={stagedLanes.length > 0 ? 'race-hero-action-secondary' : 'race-hero-action-primary'}
-              onClick={handleRunDemo}
-              disabled={raceBusy}
+              className={experience === 'quick' ? 'is-active' : ''}
+              aria-pressed={experience === 'quick'}
+              onClick={() => setExperience('quick')}
             >
-              Run a demo race
+              <strong>Quick Race</strong>
             </button>
-            <button type="button" className="race-hero-action-secondary" onClick={handleSetUpLiveRace}>
-              Set up a live race
+            <button
+              type="button"
+              className={experience === 'lab' ? 'is-active' : ''}
+              aria-pressed={experience === 'lab'}
+              onClick={() => setExperience('lab')}
+            >
+              <strong>Experiment Lab</strong>
             </button>
-            <span>Demo timings are simulated and never saved.</span>
           </div>
         </header>
+        {experience === 'lab' ? (
+          <RaceSettings
+            config={state.raceConfig}
+            onChange={handleRaceConfigChange}
+            selectedPairs={state.selectedPairs}
+          />
+        ) : null}
+        <PromptSection
+          promptRef={promptRef}
+          onSubmit={handleRunComparison}
+          isLoading={state.isLoading}
+          isCountingDown={state.raceState === 'countingDown'}
+          disabled={startDisabled}
+          settings={state.raceConfig.modelSettings}
+        />
 
         {/* The strip: staged before a race, live during it, frozen after. */}
-        <section className="stage" aria-label="Race track" data-race={state.raceState}>
+        <section ref={stageRef} className="stage" aria-label="Race track" data-race={state.raceState}>
           <div className="stage-bar">
             <div className="stage-bar-group">
               <div className="seg-toggle" role="group" aria-label="Race view">
+                <button type="button" onClick={() => setRaceView('timing')} aria-pressed={raceView === 'timing'}>
+                  Timing
+                </button>
                 <button type="button" onClick={() => setRaceView('strip')} aria-pressed={raceView === 'strip'}>
                   Track
                 </button>
@@ -977,15 +1019,15 @@ export default function Home() {
               <span className="stage-status" data-state={state.raceState}>
                 <i aria-hidden="true" />
                 {state.raceState === 'racing'
-                  ? 'Live'
+                  ? isDemoRace ? 'Running' : 'Live'
                   : state.raceState === 'countingDown'
                     ? 'Staging'
                     : state.raceState === 'finished'
                       ? 'Finished'
                       : stagedLanes.length > 0
                         ? `${stagedLanes.length} staged`
-                        : 'No racers staged'}
-                {hasRace && isDemoRace ? ', simulated demo' : ''}
+                        : 'Standby'}
+                {hasRace && isDemoRace ? ' · Simulated demo' : ''}
               </span>
             </div>
             <div className="stage-bar-group">
@@ -993,6 +1035,7 @@ export default function Home() {
                 goTimeRef={goTimeRef}
                 buffersRef={laneBuffersRef}
                 raceState={state.raceState}
+                lanes={state.raceState === 'finished' ? paceLanes : undefined}
                 reducedMotion={reducedMotion}
               />
               <button
@@ -1018,18 +1061,6 @@ export default function Home() {
                   Reset
                 </button>
               )}
-              {/* Primary control lives on the strip so it is reachable when the rail is closed on mobile */}
-              <button
-                onClick={handleRunComparison}
-                title={(!state.prompt) ? "Enter a prompt to start" : startDisabled ? "No racers selected" : state.raceState === "racing" ? "Race in progress" : "Start Race"}
-                className="race-start-button"
-                disabled={startDisabled || !state.prompt}
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M5 3l14 9-14 9V3z" />
-                </svg>
-                Start race
-              </button>
             </div>
           </div>
 
@@ -1048,38 +1079,24 @@ export default function Home() {
             </div>
           )}
 
-          <div className={hasRace ? 'stage-body has-standings' : 'stage-body'}>
+          <div className={hasRace && raceView !== 'timing' ? 'stage-body has-standings' : 'stage-body'}>
             <div className="stage-view">
-              {stripLanes.length === 0 ? (
-                <div className="strip strip-empty">
-                  {[1, 2].map((n) => (
-                    <div key={n} className="strip-lane" data-state="stage">
-                      <div className="strip-head">
-                        <span className="strip-plate" aria-hidden="true">{n}</span>
-                        <span className="strip-who">
-                          <span className="strip-name">Open lane</span>
-                          <span className="strip-model">No model yet</span>
-                        </span>
-                      </div>
-                      <div className="strip-track">
-                        <span className="strip-groove" aria-hidden="true" />
-                        <span className="strip-number" aria-hidden="true">{n}</span>
-                        <span className="strip-startline" aria-hidden="true" />
-                        <span className="strip-finish" aria-hidden="true" />
-                      </div>
-                      <div className="strip-board">
-                        <span className="strip-winlight" aria-hidden="true" />
-                        <span className="strip-digits" data-ghost="8.88">
-                          <span className="strip-digits-lit" aria-hidden="true">-.--</span>
-                        </span>
-                        <span className="strip-sub">Empty</span>
-                      </div>
-                    </div>
-                  ))}
-                  <p className="strip-empty-note">
-                    <strong>No models picked yet.</strong> Add a provider key and pick a few models in Racers to put
-                    them on the track, or run the demo to try it with four simulated lanes.
-                  </p>
+              {raceView === 'timing' ? (
+                <TimingBoard
+                  key={raceEpoch}
+                  lanes={stripLanes}
+                  results={state.results}
+                  buffersRef={laneBuffersRef}
+                  mode={state.resultMode}
+                  raceState={state.raceState}
+                  onSetup={handleSetUpLiveRace}
+                />
+              ) : stripLanes.length === 0 ? (
+                <div className="empty-view">
+                  <p>{raceView === 'strip'
+                    ? 'Each car moves as its model streams text.'
+                    : 'Telemetry plots characters received against elapsed time.'}</p>
+                  <button type="button" className="btn-secondary" onClick={handleSetUpLiveRace}>Choose models</button>
                 </div>
               ) : raceView === 'strip' ? (
                 <DragStrip
@@ -1106,7 +1123,7 @@ export default function Home() {
                 </>
               )}
             </div>
-            {hasRace && (
+            {hasRace && raceView !== 'timing' && (
               <aside className="stage-standings" aria-labelledby="standings-heading">
                 <h2 id="standings-heading">Standings</h2>
                 <StandingsTicker
@@ -1119,15 +1136,34 @@ export default function Home() {
               </aside>
             )}
           </div>
+          <div className={stripLanes.length ? 'demo-bar' : 'demo-bar demo-preview'}>
+            <button type="button" className="demo-launch" onClick={handleRunDemo} disabled={raceBusy} aria-describedby="demo-scope">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <path d="M4 2 18 10 4 18Z" />
+              </svg>
+              Run a demo race
+            </button>
+            <span id="demo-scope">Demo timings are simulated and never saved.</span>
+            {hasRace && !raceBusy && (
+              <button type="button" className="setup-live" onClick={handleSetUpLiveRace}>
+                {stagedLanes.length ? 'Edit models' : 'Set up a live race'}
+              </button>
+            )}
+          </div>
         </section>
 
         <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
 
         {state.raceState === 'finished' && (
-          // The slip's torn edge is a mask, which would clip its own shadow, so the wrapper casts it.
-          <div className="slip">
-            <FinishSummary results={state.results} mode={state.resultMode} />
-          </div>
+          <details className="race-slip">
+            <summary>
+              {isDemoRace ? 'Demo timeslip' : 'Race timeslip'}
+              <span>{state.results.filter(r => !r.error && r.browserTiming).length} of {state.results.length} finished</span>
+            </summary>
+            <div className="slip">
+              <FinishSummary results={state.results} mode={state.resultMode} />
+            </div>
+          </details>
         )}
 
         <div className="race-output">
@@ -1198,15 +1234,14 @@ export default function Home() {
                 {hasRace ? (
                   <ResultsDisplay results={state.results} hideFailed={hideFailed} force={force} compact={showStage} stagedCount={stagedLanes.length} />
                 ) : (
-                  <LineupGuide stagedCount={stagedLanes.length} />
+                  <p className="lineup-ready">
+                    {stagedLanes.length ? 'Start the race to see each response here.' : 'Each model gets the same prompt. The browser clock measures one run on your connection.'}
+                  </p>
                 )}
                 <RaceHistory
                   receipts={history}
-                  onDelete={(id) => setHistory(deleteRaceReceipt(window.localStorage, id))}
-                  onClear={() => {
-                    clearRaceHistory(window.localStorage);
-                    setHistory([]);
-                  }}
+                  onDelete={handleDeleteReceipt}
+                  onClear={handleClearHistory}
                 />
               </>
             )}

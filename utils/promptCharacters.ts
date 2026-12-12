@@ -17,11 +17,19 @@ function getSegmenter(): Intl.Segmenter | null {
   return cachedSegmenter;
 }
 
+// Printable ASCII and horizontal tab are always single-code-unit graphemes.
+// Excludes \r and \n so CRLF sequences still flow through Intl.Segmenter.
+const PLAIN_ASCII_PROMPT = /^[\x20-\x7e\t]*$/;
+
 export function measurePromptCharacters(prompt: string) {
   const segmenter = getSegmenter();
-  const segments = segmenter ? segmenter.segment(prompt) : prompt;
   let count = 0;
-  for (const _segment of segments) count += 1;
+  if (PLAIN_ASCII_PROMPT.test(prompt)) {
+    count = prompt.length;
+  } else {
+    const segments = segmenter ? segmenter.segment(prompt) : prompt;
+    for (const _segment of segments) count += 1;
+  }
   const unit = segmenter ? 'character' : 'code point';
   const shortUnit = segmenter ? 'char' : 'code point';
   return { count, label: `${count} ${unit}${count === 1 ? '' : 's'}`, shortUnit };

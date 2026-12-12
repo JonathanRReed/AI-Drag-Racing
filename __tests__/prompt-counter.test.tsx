@@ -15,6 +15,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('keeps the full prompt height when deleting text above the fallback height limit', () => {
+  vi.stubGlobal('CSS', { supports: () => false });
+  const render = (prompt: string) => (
+    <PromptInput prompt={prompt} onPromptChange={() => {}} onSubmit={() => {}} isLoading={false} />
+  );
+  view = mount(render(''));
+  const input = view.container.querySelector('textarea')!;
+  Object.defineProperties(input, { scrollHeight: { value: 180 }, clientHeight: { value: 50 } });
+  view.rerender(render('line\n'.repeat(10)));
+  expect(input.style.height).toBe('120px');
+  view.rerender(render('line\n'.repeat(9)));
+  expect(input.style.height).toBe('120px');
+  view.rerender(render(''));
+  expect(input.style.height).toBe('');
+});
+
 describe('prompt character counter', () => {
   it.each(['👨‍👩‍👧‍👦'])('counts %s as one visible character', (prompt) => {
     expect(measurePromptCharacters(prompt)).toEqual({ count: 1, label: '1 character', shortUnit: 'char' });

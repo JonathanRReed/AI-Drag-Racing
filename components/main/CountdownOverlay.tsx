@@ -85,4 +85,4 @@ const CountdownOverlay: React.FC<CountdownOverlayProps> = ({ visible, value }) =
   );
 };
 
-export default CountdownOverlay;
+export default React.memo(CountdownOverlay);

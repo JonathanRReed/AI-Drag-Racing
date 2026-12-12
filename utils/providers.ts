@@ -144,8 +144,10 @@ export const PROVIDERS: ProviderConfig[] = [
   },
 ];
 
+const PROVIDERS_BY_ID = new Map<string, ProviderConfig>(PROVIDERS.map(p => [p.id, p]));
+
 export function getProviderById(id: string): ProviderConfig | undefined {
-  return PROVIDERS.find(p => p.id === id);
+  return PROVIDERS_BY_ID.get(id);
 }
 
 /**

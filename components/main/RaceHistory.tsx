@@ -19,7 +19,7 @@ function downloadReceipt(receipt: RaceReceipt) {
   URL.revokeObjectURL(url);
 }
 
-export default function RaceHistory({
+function RaceHistory({
   receipts,
   onDelete,
   onClear,
@@ -186,3 +186,5 @@ export default function RaceHistory({
     </section>
   );
 }
+
+export default React.memo(RaceHistory);

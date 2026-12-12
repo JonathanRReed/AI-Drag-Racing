@@ -4,12 +4,14 @@
 // rAF loop while a race runs and freezes on the last finishing lane's time afterwards,
 // so the strip itself never has to re-render for a clock.
 import React, { useEffect, useRef } from 'react';
+import type { PaceLane } from './LivePaceChart';
 import type { LaneBuffer } from '../../utils/raceBuffers';
 
 interface RaceClockProps {
   goTimeRef: React.MutableRefObject<number>;
   buffersRef: React.MutableRefObject<Record<string, LaneBuffer>>;
   raceState: 'idle' | 'countingDown' | 'racing' | 'finished';
+  lanes?: PaceLane[];
   reducedMotion?: boolean;
 }
 
@@ -17,15 +19,22 @@ function format(ms: number): string {
   return (Math.max(0, ms) / 1000).toFixed(ms >= 100_000 ? 1 : 2);
 }
 
-const RaceClock: React.FC<RaceClockProps> = ({ goTimeRef, buffersRef, raceState, reducedMotion = false }) => {
+const RaceClock: React.FC<RaceClockProps> = ({ goTimeRef, buffersRef, raceState, lanes, reducedMotion = false }) => {
   const litRef = useRef<HTMLSpanElement | null>(null);
+  const lastTextRef = useRef<string>('0.00');
+  const lastGhostRef = useRef<string>('8.88');
 
   useEffect(() => {
     const write = (text: string) => {
       const lit = litRef.current;
-      if (!lit || lit.textContent === text) return;
+      if (!lit || lastTextRef.current === text) return;
+      lastTextRef.current = text;
       lit.textContent = text;
-      if (lit.parentElement) lit.parentElement.dataset.ghost = text.replace(/[0-9]/g, '8');
+      const ghost = text.replace(/[0-9]/g, '8');
+      if (lit.parentElement && lastGhostRef.current !== ghost) {
+        lastGhostRef.current = ghost;
+        lit.parentElement.dataset.ghost = ghost;
+      }
     };
 
     if (raceState === 'finished') {
@@ -33,6 +42,7 @@ const RaceClock: React.FC<RaceClockProps> = ({ goTimeRef, buffersRef, raceState,
       for (const buffer of Object.values(buffersRef.current || {})) {
         if (buffer.lastT > last) last = buffer.lastT;
       }
+      for (const lane of lanes ?? []) last = Math.max(last, lane.finishMs ?? 0);
       write(format(last));
       return;
     }
@@ -54,7 +64,7 @@ const RaceClock: React.FC<RaceClockProps> = ({ goTimeRef, buffersRef, raceState,
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [raceState, reducedMotion, goTimeRef, buffersRef]);
+  }, [raceState, reducedMotion, goTimeRef, buffersRef, lanes]);
 
   return (
     <span className="race-clock" role="timer" aria-label="Seconds since Go">

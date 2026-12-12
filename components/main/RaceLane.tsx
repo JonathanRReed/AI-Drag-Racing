@@ -59,14 +59,17 @@ function useCopyResponse(text: string) {
   const [feedback, setFeedback] = useState<CopyFeedback>(IDLE);
   const attempt = useRef(0);
   const timer = useRef<number | null>(null);
+  const active = useRef(false);
 
   const retire = () => {
     attempt.current += 1;
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
+    active.current = false;
   };
 
   useEffect(() => {
+    if (!active.current) return;
     retire();
     setFeedback(IDLE);
   }, [text]);
@@ -76,6 +79,7 @@ function useCopyResponse(text: string) {
   const copy = async () => {
     if (!text) return;
     retire();
+    active.current = true;
     const id = attempt.current;
     const snapshot = text;
     setFeedback(IDLE);
@@ -84,6 +88,7 @@ function useCopyResponse(text: string) {
       setFeedback(next);
       timer.current = window.setTimeout(() => {
         timer.current = null;
+        active.current = false;
         setFeedback(IDLE);
       }, ms);
     };
@@ -143,18 +148,25 @@ const RaceLane: React.FC<RaceLaneProps> = ({
   const [userControlled, setUserControlled] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastForceVersion = useRef(force?.version);
+  const lastScrolledLen = useRef(0);
 
   const { feedback: copyFeedback, copy } = useCopyResponse(responseText);
   const copyMessage = copyFeedbackMessage(copyFeedback, displayName);
 
   // A fresh staged run retires the previous run's manual response choice.
   useEffect(() => {
-    if (status === 'staging') setUserControlled(false);
+    if (status === 'staging') {
+      setUserControlled(false);
+      lastScrolledLen.current = 0;
+    }
   }, [status]);
 
   useEffect(() => {
-    if (responseText && !metrics && !userControlled) setExpanded(true);
-    if (scrollRef.current && expanded) {
+    if (responseText && !metrics && !userControlled && !expanded) {
+      setExpanded(true);
+    }
+    if (scrollRef.current && expanded && responseText.length > lastScrolledLen.current) {
+      lastScrolledLen.current = responseText.length;
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [responseText, metrics, expanded, userControlled]);

@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef } from 'react';
-import GlassCard from '../layout/GlassCard';
+import type { ModelSettings } from '../sidebar/RaceSettings';
 import { measurePromptCharacters } from '../../utils/promptCharacters';
 
 interface PromptInputProps {
@@ -9,6 +9,7 @@ interface PromptInputProps {
   isLoading: boolean;
   isCountingDown?: boolean;
   disabled?: boolean;
+  settings?: ModelSettings;
 }
 
 const PromptInput: React.FC<PromptInputProps> = ({
@@ -18,23 +19,61 @@ const PromptInput: React.FC<PromptInputProps> = ({
   isLoading,
   isCountingDown = false,
   disabled,
+  settings,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const feedbackId = useId();
   const [counterReady, setCounterReady] = React.useState(false);
   useEffect(() => setCounterReady(true), []);
   const counter = useMemo(() => measurePromptCharacters(prompt), [prompt]);
+  const prevPromptMetaRef = useRef({ len: 0, lines: 1 });
+  const lastHeightRef = useRef<number | null>(null);
 
   useEffect(() => {
     const element = textareaRef.current;
     if (!element) return;
-    element.style.height = 'auto';
-    element.style.height = `${Math.min(element.scrollHeight, 120)}px`;
+    if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content')) {
+      return;
+    }
+    const prev = prevPromptMetaRef.current;
+    const lines = prompt.includes('\n') ? prompt.split('\n').length : 1;
+    prevPromptMetaRef.current = { len: prompt.length, lines };
+
+    if (!prompt) {
+      if (lastHeightRef.current !== null) {
+        element.style.height = '';
+        lastHeightRef.current = null;
+      }
+      return;
+    }
+
+    const shrinking = prompt.length < prev.len || lines < prev.lines;
+    // When growing and already capped at max height, no resize is needed.
+    if (!shrinking && lastHeightRef.current === 120) return;
+
+    if (shrinking && lastHeightRef.current !== null) {
+      element.style.height = 'auto';
+    }
+
+    const scrollHeight = element.scrollHeight;
+    const nextHeight = Math.min(scrollHeight, 120);
+    if (nextHeight <= 0) return;
+
+    if (lastHeightRef.current === null) {
+      // Avoid forcing an inline height when single-line natural height already fits.
+      if (scrollHeight > element.clientHeight) {
+        element.style.height = `${nextHeight}px`;
+        lastHeightRef.current = nextHeight;
+      }
+    } else if (shrinking || nextHeight !== lastHeightRef.current) {
+      element.style.height = `${nextHeight}px`;
+      lastHeightRef.current = nextHeight;
+    }
   }, [prompt]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'l') {
+      if (!document.querySelector('[role="dialog"]') && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'l') {
         event.preventDefault();
         textareaRef.current?.focus();
         textareaRef.current?.select();
@@ -58,10 +97,30 @@ const PromptInput: React.FC<PromptInputProps> = ({
           : 'Start race with prompt';
 
   return (
-    <GlassCard className="prompt-card" hover={false} spotlight={false}>
-      <label htmlFor="prompt-input" className="eco-label">
-        Prompt
-      </label>
+    <div className="prompt-card">
+      <div className="prompt-head">
+        <label htmlFor="prompt-input" className="eco-label">
+          Prompt
+        </label>
+        <div className="prompt-tools">
+          {prompt.length > 0 && !isBusy && (
+            <button
+              type="button"
+              onClick={() => onPromptChange('')}
+              aria-label="Clear prompt text"
+              title="Clear prompt (Esc)"
+              className="prompt-clear"
+            >
+              Clear
+            </button>
+          )}
+          {counterReady && prompt.length > 0 && (
+            <span className="prompt-count" aria-label={counter.label}>
+              {counter.count.toLocaleString()} {counter.shortUnit}{counter.count === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
+      </div>
       <textarea
         id="prompt-input"
         ref={textareaRef}
@@ -92,55 +151,46 @@ const PromptInput: React.FC<PromptInputProps> = ({
         dir="auto"
       />
       <div className="prompt-row">
-        <span id="prompt-hint" className="prompt-hint">Enter starts race. Shift+Enter adds line.</span>
-        <div className="prompt-tools">
-          {prompt.length > 0 && !isBusy && (
-            <button
-              type="button"
-              onClick={() => onPromptChange('')}
-              aria-label="Clear prompt text"
-              title="Clear prompt (Esc)"
-              className="prompt-clear"
-            >
-              Clear
-            </button>
+        <div>
+          {settings && (
+            <div className="prompt-settings">
+              <span>Temperature <b>{settings.temperature.toFixed(1)}</b></span>
+              <span>Max tokens <b>{settings.maxTokens}</b></span>
+              <span>Top p <b>{settings.topP.toFixed(1)}</b></span>
+            </div>
           )}
-          {counterReady && prompt.length > 0 && (
-            <span className="prompt-count" aria-label={counter.label}>
-              {counter.count.toLocaleString()} {counter.shortUnit}{counter.count === 1 ? '' : 's'}
-            </span>
+          {!canSubmit && (
+            <p id={feedbackId} className="prompt-feedback">
+              {buttonTitle}
+            </p>
           )}
-          <button
-            type="button"
-            onClick={onSubmit}
-            disabled={!canSubmit}
-            aria-label="Start Race"
-            aria-describedby={!canSubmit ? feedbackId : undefined}
-            aria-busy={isBusy || undefined}
-            title={buttonTitle}
-            className="prompt-start"
-          >
-            {isBusy ? (
-              <svg viewBox="0 0 24 24" className="animate-spin motion-reduce:animate-none" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false">
-                <circle cx="12" cy="12" r="9" opacity="0.25" />
-                <path d="M12 3a9 9 0 0 1 9 9" strokeLinecap="round" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                <path d="M5 3l14 9-14 9V3z" />
-              </svg>
-            )}
-            <span>Start</span>
-          </button>
+          <span id="prompt-hint" className={canSubmit ? 'prompt-hint' : 'sr-only'}>Enter starts race. Shift+Enter adds line.</span>
         </div>
+        <button
+          type="button"
+          onClick={onSubmit}
+          disabled={!canSubmit}
+          aria-label="Start Race"
+          aria-describedby={!canSubmit ? feedbackId : undefined}
+          aria-busy={isBusy || undefined}
+          title={buttonTitle}
+          className="race-start-button"
+        >
+          {isBusy ? (
+            <svg viewBox="0 0 24 24" className="animate-spin motion-reduce:animate-none" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="9" opacity="0.25" />
+              <path d="M12 3a9 9 0 0 1 9 9" strokeLinecap="round" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M5 3l14 9-14 9V3z" />
+            </svg>
+          )}
+          <span>Start</span>
+        </button>
       </div>
-      {!canSubmit && (
-        <p id={feedbackId} className="prompt-feedback">
-          {buttonTitle}
-        </p>
-      )}
-    </GlassCard>
+    </div>
   );
 };
 
-export default PromptInput;
+export default React.memo(PromptInput);

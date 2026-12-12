@@ -95,7 +95,7 @@ describe('race animation DOM writes', () => {
     expect(car.style.opacity).toBe('1');
     expect(car.dataset.running).toBe('false');
     expect(car.dataset.leader).toBe('false');
-    expect(view.container.textContent).toContain('Ready');
+    expect(view.container.querySelector('.strip-sub')?.textContent).toBe('Waiting');
     expect(view.container.textContent).not.toContain('DNF');
     expect(view.container.querySelector<HTMLDivElement>('.speed-streak')!.style.opacity).toBe('0');
   });
