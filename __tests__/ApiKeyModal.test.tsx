@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import React, { useState } from 'react';
+import React, { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ApiKeyModal from '../components/sidebar/ApiKeyModal';
 import { click, inputValue, key, mount } from './reactDom';
@@ -58,6 +58,16 @@ describe('API key dialog', () => {
     click(saveButton());
     expect(onSave).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('consumes Enter when saving so the restored opener does not activate again', () => {
+    const { input, onSave, onClose } = setup();
+    inputValue(input, SYNTHETIC_KEY);
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    act(() => { input.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(SYNTHETIC_KEY);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('saves a trimmed key once, closes, and clears/hides input while parent stays mounted', () => {

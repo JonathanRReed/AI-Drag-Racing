@@ -22,6 +22,7 @@ export interface PaceLane {
   label: string; // provider display name
   sublabel: string; // model name
   color: string; // provider solid color
+  finishMs?: number | null; // browser completion can arrive after the last text chunk
 }
 
 interface LivePaceChartProps {
@@ -46,37 +47,60 @@ function compact(n: number): string {
 }
 
 
-function computeChartBounds(ls: PaceLane[], buffers: Record<string, LaneBuffer>, running: boolean, goTime: number, useNorm: boolean) {
+const attrCache = new WeakMap<Element, Record<string, string>>();
+const textCache = new WeakMap<Element, string>();
+
+function setSvgAttr(el: Element, attr: string, value: string): void {
+  let map = attrCache.get(el);
+  if (!map) {
+    map = {};
+    attrCache.set(el, map);
+  }
+  if (map[attr] === value) return;
+  if (el.getAttribute(attr) !== value) el.setAttribute(attr, value);
+  map[attr] = value;
+}
+
+function setSvgText(el: Element, value: string): void {
+  if (textCache.get(el) === value) return;
+  if (el.textContent !== value) el.textContent = value;
+  textCache.set(el, value);
+}
+
+function computeChartBounds(
+  ls: PaceLane[],
+  buffers: Record<string, LaneBuffer>,
+  running: boolean,
+  goTime: number,
+  nowReal: number,
+  useNorm: boolean
+) {
   let maxLastT = 0;
   let anyData = false;
   let globalMaxChars = 1;
-  let leaderChars = 1;
+  let leaderId: string | null = null;
+  let leaderMax = -1;
 
   for (const lane of ls) {
     const b = buffers[lane.id];
     if (!b) continue;
     if (b.samples.length) anyData = true;
     if (b.lastT > maxLastT) maxLastT = b.lastT;
-    if (!b.errored && b.chars > globalMaxChars) globalMaxChars = b.chars;
-    if (!b.errored && b.chars > leaderChars) leaderChars = b.chars;
-  }
-
-  const showFlags = ls.length <= 8;
-  const liveT = running ? performance.now() - goTime : maxLastT;
-  const xMax = Math.max(liveT, maxLastT, 1000) * 1.04;
-  const yDenom = useNorm ? Math.max(leaderChars * 1.08, 1) : Math.max(globalMaxChars * 1.08, 1);
-
-  let leaderId: string | null = null;
-  let leaderMax = -1;
-  for (const lane of ls) {
-    const b = buffers[lane.id];
-    if (b && !b.errored && b.chars > leaderMax) {
-      leaderMax = b.chars;
-      leaderId = lane.id;
+    if (!b.errored) {
+      if (b.chars > globalMaxChars) globalMaxChars = b.chars;
+      if (b.chars > leaderMax) {
+        leaderMax = b.chars;
+        leaderId = lane.id;
+      }
     }
   }
 
-  return { anyData, xMax, yDenom, leaderId, liveT, showFlags };
+  const showFlags = ls.length <= 8;
+  const liveT = running ? nowReal - goTime : maxLastT;
+  const xMax = Math.max(liveT, maxLastT, 1000) * 1.04;
+  const yDenom = Math.max(globalMaxChars * 1.08, 1);
+
+  return { anyData, xMax, yDenom, leaderId, liveT, showFlags, useNorm };
 }
 
 
@@ -88,76 +112,64 @@ function updateLaneSVG(
   flag: SVGTextElement | null,
   isLeader: boolean,
   showFlags: boolean,
-  x: (t: number) => number,
-  y: (chars: number) => number,
-  outBuffer?: LaneSample[]
+  refreshFlagText: boolean,
+  xScale: number,
+  yDenom: number,
+  yScale: number,
+  outBuffer: LaneSample[],
+  pathParts: string[]
 ) {
   if (!b || !path) return;
 
   if (b.samples.length === 0) {
-    if (path.getAttribute('d') !== '') path.setAttribute('d', '');
-    if (head && head.getAttribute('opacity') !== '0') head.setAttribute('opacity', '0');
-    if (flag && flag.getAttribute('opacity') !== '0') flag.setAttribute('opacity', '0');
+    setSvgAttr(path, 'd', '');
+    if (head) setSvgAttr(head, 'opacity', '0');
+    if (flag) setSvgAttr(flag, 'opacity', '0');
     return;
   }
 
-  // Reuse outBuffer to avoid array allocation per frame; use fast numeric rounding instead of .toFixed(1)
+  // Reuse outBuffer and pathParts to avoid per-frame allocations at 60Hz.
   const pts = decimate(b.samples, 180, outBuffer);
-  let d = '';
   const len = pts.length;
+  const baseBottom = PAD.t + PLOT_H;
+  pathParts.length = 0;
   if (len > 0) {
     const p0 = pts[0];
-    const px0 = Math.round(x(p0.t) * 10) / 10;
-    const py0 = Math.round(y(p0.chars) * 10) / 10;
-    d = `M${px0},${py0}`;
+    const px0 = Math.round((PAD.l + p0.t * xScale) * 10) / 10;
+    const py0 = Math.round((baseBottom - (p0.chars < yDenom ? p0.chars : yDenom) * yScale) * 10) / 10;
+    pathParts.push(`M${px0},${py0}`);
     for (let i = 1; i < len; i++) {
       const pt = pts[i];
-      const px = Math.round(x(pt.t) * 10) / 10;
-      const py = Math.round(y(pt.chars) * 10) / 10;
-      d += `L${px},${py}`;
+      const px = Math.round((PAD.l + pt.t * xScale) * 10) / 10;
+      const py = Math.round((baseBottom - (pt.chars < yDenom ? pt.chars : yDenom) * yScale) * 10) / 10;
+      pathParts.push(`L${px},${py}`);
     }
   }
-  const pathD = d;
+  const pathD = pathParts.join('');
 
-  // Bolt optimization: Guard DOM attribute writes to avoid triggering unnecessary SVG path re-parsing
-  // and style recalculations on unchanged values during 60fps rAF animation loops.
-  if (path.getAttribute('d') !== pathD) {
-    path.setAttribute('d', pathD);
-  }
-
-  const strokeWidth = isLeader ? '3' : '2';
-  if (path.getAttribute('stroke-width') !== strokeWidth) {
-    path.setAttribute('stroke-width', strokeWidth);
-  }
-
-  const pathOpacity = b.errored ? '0.28' : '1';
-  if (path.getAttribute('opacity') !== pathOpacity) {
-    path.setAttribute('opacity', pathOpacity);
-  }
+  setSvgAttr(path, 'd', pathD);
+  setSvgAttr(path, 'stroke-width', isLeader ? '3' : '2');
+  setSvgAttr(path, 'opacity', b.errored ? '0.28' : '1');
 
   const expectedFilter = isLeader && !b.errored ? `drop-shadow(0 0 6px ${lane.color}aa)` : 'none';
   applyPaceFilter(path, expectedFilter);
 
   const last = pts[pts.length - 1];
-  const hx = x(last.t);
-  const hy = y(last.chars);
+  const hx = PAD.l + last.t * xScale;
+  const hy = baseBottom - (last.chars < yDenom ? last.chars : yDenom) * yScale;
   const hxStr = hx.toFixed(1);
   const hyStr = hy.toFixed(1);
 
   if (head) {
-    if (head.getAttribute('cx') !== hxStr) head.setAttribute('cx', hxStr);
-    if (head.getAttribute('cy') !== hyStr) head.setAttribute('cy', hyStr);
-
-    const rVal = b.done ? '4.5' : isLeader ? '4' : '3';
-    if (head.getAttribute('r') !== rVal) head.setAttribute('r', rVal);
-
-    const headOpacity = b.errored ? '0.3' : '1';
-    if (head.getAttribute('opacity') !== headOpacity) head.setAttribute('opacity', headOpacity);
+    setSvgAttr(head, 'cx', hxStr);
+    setSvgAttr(head, 'cy', hyStr);
+    setSvgAttr(head, 'r', b.done ? '4.5' : isLeader ? '4' : '3');
+    setSvgAttr(head, 'opacity', b.errored ? '0.3' : '1');
   }
 
   if (flag) {
     if (!showFlags) {
-      if (flag.getAttribute('opacity') !== '0') flag.setAttribute('opacity', '0');
+      setSvgAttr(flag, 'opacity', '0');
     } else {
       const fy = Math.max(PAD.t + 8, Math.min(hy, PAD.t + PLOT_H - 4));
       const nearEdge = hx > PAD.l + PLOT_W - 70;
@@ -166,22 +178,22 @@ function updateLaneSVG(
       const fyStr = (fy + 3.5).toFixed(1);
       const flagOpacity = b.errored ? '0.4' : '1';
 
-      if (flag.getAttribute('text-anchor') !== textAnchor) flag.setAttribute('text-anchor', textAnchor);
-      if (flag.getAttribute('x') !== fxStr) flag.setAttribute('x', fxStr);
-      if (flag.getAttribute('y') !== fyStr) flag.setAttribute('y', fyStr);
-      if (flag.getAttribute('opacity') !== flagOpacity) flag.setAttribute('opacity', flagOpacity);
+      setSvgAttr(flag, 'text-anchor', textAnchor);
+      setSvgAttr(flag, 'x', fxStr);
+      setSvgAttr(flag, 'y', fyStr);
+      setSvgAttr(flag, 'opacity', flagOpacity);
 
-      let textContent: string;
       if (b.errored) {
-        textContent = 'error';
+        setSvgText(flag, 'error');
       } else if (b.done) {
-        textContent =
-          b.finalOutputTokens != null ? `${compact(b.finalOutputTokens)} tok` : `${compact(b.chars)} ch`;
-      } else {
+        setSvgText(
+          flag,
+          b.finalOutputTokens != null ? `${compact(b.finalOutputTokens)} tok` : `${compact(b.chars)} ch`
+        );
+      } else if (refreshFlagText || !textCache.has(flag)) {
         const cps = recentCharsPerSec(b);
-        textContent = `${compact(b.chars)} · ${compact(cps)}/s`;
+        setSvgText(flag, `${compact(b.chars)} · ${compact(cps)}/s`);
       }
-      if (flag.textContent !== textContent) flag.textContent = textContent;
     }
   }
 }
@@ -203,8 +215,9 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
   const emptyEl = useRef<SVGTextElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastDrawRef = useRef<number>(0);
-  // Each SVG path consumes the samples synchronously, so all lanes can share one scratch array.
+  // Each SVG path consumes the samples synchronously, so all lanes can share scratch arrays.
   const decimateBufferRef = useRef<LaneSample[]>([]);
+  const pathPartsRef = useRef<string[]>([]);
 
   // Keep a stable reference to lanes for the rAF loop without re-subscribing each render.
   const lanesRef = useRef(lanes);
@@ -213,20 +226,24 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
   normalizeRef.current = normalize;
 
   useEffect(() => {
-        const draw = (nowReal: number) => {
+    let lastFlagTextT = -Infinity;
+    const draw = (nowReal: number) => {
       const buffers = buffersRef.current;
       const ls = lanesRef.current;
+      const refreshFlagText = !running || nowReal - lastFlagTextT >= 100;
+      if (refreshFlagText) lastFlagTextT = nowReal;
 
       const { anyData, xMax, yDenom, leaderId, liveT, showFlags } = computeChartBounds(
         ls,
         buffers,
         running,
         goTimeRef.current,
+        nowReal,
         normalizeRef.current
       );
 
-      const x = (t: number) => PAD.l + (t / xMax) * PLOT_W;
-      const y = (chars: number) => PAD.t + PLOT_H - (Math.min(chars, yDenom) / yDenom) * PLOT_H;
+      const xScale = PLOT_W / xMax;
+      const yScale = PLOT_H / yDenom;
 
       if (emptyEl.current) {
         const emptyOpacity = anyData ? '0' : '1';
@@ -242,32 +259,34 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
           flagEls.current[lane.id],
           lane.id === leaderId,
           showFlags,
-          x,
-          y,
-          decimateBufferRef.current
+          refreshFlagText,
+          xScale,
+          yDenom,
+          yScale,
+          decimateBufferRef.current,
+          pathPartsRef.current
         );
       }
 
       // Do not retain samples from removed lanes or previous races between draws.
       decimateBufferRef.current.length = 0;
+      pathPartsRef.current.length = 0;
 
       if (cursorEl.current) {
         if (running && !reducedMotion && anyData) {
-          const cxStr = x(liveT).toFixed(1);
-          if (cursorEl.current.getAttribute('x1') !== cxStr) cursorEl.current.setAttribute('x1', cxStr);
-          if (cursorEl.current.getAttribute('x2') !== cxStr) cursorEl.current.setAttribute('x2', cxStr);
-          if (cursorEl.current.getAttribute('opacity') !== '0.5') cursorEl.current.setAttribute('opacity', '0.5');
+          const cxStr = (PAD.l + liveT * xScale).toFixed(1);
+          setSvgAttr(cursorEl.current, 'x1', cxStr);
+          setSvgAttr(cursorEl.current, 'x2', cxStr);
+          setSvgAttr(cursorEl.current, 'opacity', '0.5');
         } else {
-          if (cursorEl.current.getAttribute('opacity') !== '0') cursorEl.current.setAttribute('opacity', '0');
+          setSvgAttr(cursorEl.current, 'opacity', '0');
         }
       }
       if (xLabelEl.current) {
-        const xText = `${(xMax / 1000).toFixed(1)}s`;
-        if (xLabelEl.current.textContent !== xText) xLabelEl.current.textContent = xText;
+        setSvgText(xLabelEl.current, `${(xMax / 1000).toFixed(1)}s`);
       }
       if (yLabelEl.current) {
-        const yText = normalizeRef.current ? '% of most output' : `${compact(yDenom)} chars`;
-        if (yLabelEl.current.textContent !== yText) yLabelEl.current.textContent = yText;
+        setSvgText(yLabelEl.current, normalizeRef.current ? '% of most output' : `${compact(yDenom)} chars`);
       }
     };
 
@@ -303,7 +322,7 @@ const LivePaceChart: React.FC<LivePaceChartProps> = ({
       viewBox={`0 0 ${VB_W} ${VB_H}`}
       width="100%"
       className="block"
-      style={{ minHeight: 220, maxHeight: 460 }}
+      style={{ minHeight: 220, maxHeight: 460, contain: 'layout style paint', textRendering: 'optimizeSpeed' }}
       role="img"
       aria-label="Live pace chart: cumulative characters streamed over elapsed time for each model. The accessible standings list below carries the same information as text."
       preserveAspectRatio="xMidYMid meet"

@@ -17,7 +17,7 @@ function formatMs(value: number | null | undefined): string {
   return `${(value / 1000).toFixed(value < 10_000 ? 2 : 1)} s`;
 }
 
-export default function FinishSummary({ results, mode }: { results: ResultState[]; mode: RaceMode }) {
+function FinishSummary({ results, mode }: { results: ResultState[]; mode: RaceMode }) {
   const finished = useMemo(
     () => rankCompletedRace(mode,
       results.filter((result) => !result.error && (result.browserTiming?.totalMs != null || edgeDuration(result) != null)),
@@ -132,3 +132,5 @@ export default function FinishSummary({ results, mode }: { results: ResultState[
     </section>
   );
 }
+
+export default React.memo(FinishSummary);

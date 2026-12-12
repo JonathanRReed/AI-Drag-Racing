@@ -88,6 +88,19 @@ const Dragster: React.FC<{ color: string }> = ({ color }) => (
   </svg>
 );
 
+interface LaneDomCache {
+  car: HTMLDivElement;
+  running: string;
+  leader: string;
+  state: string;
+  win: string;
+  readout: string;
+  ghost: string;
+  unit: string;
+  sub: string;
+  lastReadoutT: number;
+}
+
 const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reducedMotion = false, mode = 'drag' }) => {
   const carRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const streakRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -96,6 +109,7 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
   const subRefs = useRef<Record<string, HTMLSpanElement | null>>({});
   const laneRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const curFracRef = useRef<Record<string, number>>({});
+  const domCacheRef = useRef<Record<string, LaneDomCache>>({});
   const rafRef = useRef<number | null>(null);
   const lastDrawRef = useRef<number>(0);
 
@@ -103,7 +117,7 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
   lanesRef.current = lanes;
 
   useEffect(() => {
-    const draw = () => {
+    const draw = (now: number) => {
       const buffers = buffersRef.current || {};
       const ls = lanesRef.current;
 
@@ -120,16 +134,35 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
           leaderChars = b.chars;
           leaderId = lane.id;
         }
-        if (mode !== 'time_limit' && b.done && b.chars > 0 && b.lastT < winnerT) {
-          winnerT = b.lastT;
+        const finish = lane.finishMs ?? b.lastT;
+        if (mode !== 'time_limit' && b.done && (lane.finishMs != null || b.chars > 0) && finish < winnerT) {
+          winnerT = finish;
           winnerId = lane.id;
         }
       }
 
+      const domCache = domCacheRef.current;
       for (const lane of ls) {
         const b = buffers[lane.id];
         const car = carRefs.current[lane.id];
         if (!b || !car) continue;
+
+        let cache = domCache[lane.id];
+        if (!cache || cache.car !== car) {
+          cache = {
+            car,
+            running: 'false',
+            leader: 'false',
+            state: 'stage',
+            win: 'false',
+            readout: '-.--',
+            ghost: '8.88',
+            unit: '',
+            sub: 'Ready',
+            lastReadoutT: -Infinity,
+          };
+          domCache[lane.id] = cache;
+        }
 
         const launched = b.firstTokenT != null;
 
@@ -139,67 +172,102 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
         else frac = Math.min(1, b.chars / leaderChars) * FRONT_ANCHOR;
 
         const cur = curFracRef.current[lane.id] ?? 0;
-        const next = reducedMotion || b.done || b.errored ? frac : cur + (frac - cur) * 0.16;
+        const next =
+          reducedMotion || b.done || b.errored || Math.abs(frac - cur) < 0.0005
+            ? frac
+            : cur + (frac - cur) * 0.16;
         curFracRef.current[lane.id] = next;
 
         // Update DOM state only when its rendered value changes.
-        const leftStr = `calc(${next.toFixed(4)} * (100% - ${CAR_W}))`;
+        const leftStr = `calc(${next.toFixed(3)} * (100% - ${CAR_W}))`;
         applyRaceStyle(car.style, 'left', leftStr);
 
         const runningStr = launched && !b.done && !b.errored ? 'true' : 'false';
-        if (car.dataset.running !== runningStr) car.dataset.running = runningStr;
+        if (cache.running !== runningStr) {
+          cache.running = runningStr;
+          car.dataset.running = runningStr;
+        }
 
         const leaderStr = lane.id === leaderId && !b.done && !b.errored ? 'true' : 'false';
-        if (car.dataset.leader !== leaderStr) car.dataset.leader = leaderStr;
+        if (cache.leader !== leaderStr) {
+          cache.leader = leaderStr;
+          car.dataset.leader = leaderStr;
+        }
 
         const opacityStr = b.errored ? '0.35' : '1';
         applyRaceStyle(car.style, 'opacity', opacityStr);
 
-        const speed = recentCharsPerSec(b);
+        const stateStr = b.errored ? 'out' : b.done ? 'fin' : launched ? 'go' : 'stage';
+        const stateChanged = cache.state !== stateStr;
+        const lane2 = laneRefs.current[lane.id];
+        if (lane2) {
+          if (stateChanged) {
+            cache.state = stateStr;
+            lane2.dataset.state = stateStr;
+          }
+          const winStr = lane.id === winnerId && !b.errored ? 'true' : 'false';
+          if (cache.win !== winStr) {
+            cache.win = winStr;
+            lane2.dataset.win = winStr;
+          }
+        } else if (stateChanged) {
+          cache.state = stateStr;
+        }
+
+        const streamingActive = launched && !b.done && !b.errored;
+        const shouldRefreshNumbers = !running || !streamingActive || stateChanged || now - cache.lastReadoutT >= 100;
+        const speed = streamingActive ? recentCharsPerSec(b) : 0;
+
         const streak = streakRefs.current[lane.id];
         if (streak) {
-          const active = launched && !b.done && !b.errored && speed > 15;
-          const streakOpacity = active ? String(Math.min(1, 0.25 + speed / 600)) : '0';
-          const streakWidth = active ? `${Math.min(120, 24 + speed / 6).toFixed(0)}px` : '0px';
+          const active = streamingActive && speed > 15;
+          const streakOpacity = active ? (Math.round(Math.min(1, 0.25 + speed / 600) * 20) / 20).toFixed(2) : '0';
+          const streakWidth = active ? `${Math.round(Math.min(120, 24 + speed / 6) / 4) * 4}px` : '0px';
           applyRaceStyle(streak.style, 'opacity', streakOpacity);
           applyRaceStyle(streak.style, 'width', streakWidth);
         }
 
-        const lane2 = laneRefs.current[lane.id];
-        if (lane2) {
-          const stateStr = b.errored ? 'out' : b.done ? 'fin' : launched ? 'go' : 'stage';
-          if (lane2.dataset.state !== stateStr) lane2.dataset.state = stateStr;
-          const winStr = lane.id === winnerId && !b.errored ? 'true' : 'false';
-          if (lane2.dataset.win !== winStr) lane2.dataset.win = winStr;
-        }
+        if (shouldRefreshNumbers) {
+          cache.lastReadoutT = now;
+          let readoutText = '-.--';
+          let unitText = '';
+          let subText = running ? 'Waiting' : 'Ready';
+          if (b.errored) {
+            readoutText = '----';
+            subText = 'DNF';
+          } else if (b.done) {
+            readoutText = ((lane.finishMs ?? b.lastT) / 1000).toFixed(2);
+            unitText = 's';
+            subText = lane.id === winnerId ? 'first finish' : 'finished';
+          } else if (launched) {
+            readoutText = String(Math.min(9999, Math.round(speed)));
+            subText = `chars/s, ${compact(b.chars)} ch`;
+          }
 
-        let readoutText = '-.--';
-        let unitText = '';
-        let subText = 'Ready';
-        if (b.errored) {
-          readoutText = '----';
-          subText = 'DNF';
-        } else if (b.done) {
-          readoutText = (b.lastT / 1000).toFixed(2);
-          unitText = 's';
-          subText = lane.id === winnerId ? 'first finish' : 'finished';
-        } else if (launched) {
-          readoutText = String(Math.min(9999, Math.round(speed)));
-          subText = `chars/s, ${compact(b.chars)} ch`;
+          const readout = readoutRefs.current[lane.id];
+          if (readout && cache.readout !== readoutText) {
+            cache.readout = readoutText;
+            readout.textContent = readoutText;
+            // The unlit segments are drawn by CSS from this attribute, so they are
+            // never real text that a reader or a contrast check has to consider.
+            const digits = readout.parentElement;
+            const ghost = ghostOf(readoutText);
+            if (digits && cache.ghost !== ghost) {
+              cache.ghost = ghost;
+              digits.dataset.ghost = ghost;
+            }
+          }
+          const unit = unitRefs.current[lane.id];
+          if (unit && cache.unit !== unitText) {
+            cache.unit = unitText;
+            unit.textContent = unitText;
+          }
+          const sub = subRefs.current[lane.id];
+          if (sub && cache.sub !== subText) {
+            cache.sub = subText;
+            sub.textContent = subText;
+          }
         }
-
-        const readout = readoutRefs.current[lane.id];
-        if (readout && readout.textContent !== readoutText) {
-          readout.textContent = readoutText;
-          // The unlit segments are drawn by CSS from this attribute, so they are
-          // never real text that a reader or a contrast check has to consider.
-          const digits = readout.parentElement;
-          if (digits) digits.dataset.ghost = ghostOf(readoutText);
-        }
-        const unit = unitRefs.current[lane.id];
-        if (unit && unit.textContent !== unitText) unit.textContent = unitText;
-        const sub = subRefs.current[lane.id];
-        if (sub && sub.textContent !== subText) sub.textContent = subText;
       }
     };
 
@@ -210,13 +278,13 @@ const DragStrip: React.FC<DragStripProps> = ({ lanes, buffersRef, running, reduc
       const minGap = reducedMotion ? 100 : 0;
       if (now - lastDrawRef.current >= minGap) {
         lastDrawRef.current = now;
-        draw();
+        draw(now);
       }
       rafRef.current = requestAnimationFrame(loop);
     };
 
     if (running) rafRef.current = requestAnimationFrame(loop);
-    else draw();
+    else draw(performance.now());
 
     return () => {
       stopped = true;

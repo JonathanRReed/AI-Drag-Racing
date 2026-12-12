@@ -439,4 +439,4 @@ const RaceSettings: React.FC<RaceSettingsProps> = ({ config, onChange, selectedP
   );
 };
 
-export default RaceSettings;
+export default React.memo(RaceSettings);

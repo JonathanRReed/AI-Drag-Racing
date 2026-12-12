@@ -3,7 +3,7 @@ import type { PaceLane } from './LivePaceChart';
 import ModelIdentifier from '../ModelIdentifier';
 import { formatModelIdentifier, modelIdentifierText } from '../../utils/modelIdentifier';
 
-export default function PaceLegend({ lanes }: { lanes: PaceLane[] }) {
+function PaceLegend({ lanes }: { lanes: PaceLane[] }) {
   return (
     <div className="pace-legend scrollbar-none">
       {lanes.map(lane => (
@@ -20,3 +20,5 @@ export default function PaceLegend({ lanes }: { lanes: PaceLane[] }) {
     </div>
   );
 }
+
+export default React.memo(PaceLegend);

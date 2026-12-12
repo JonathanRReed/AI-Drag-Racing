@@ -42,7 +42,7 @@ function ThemeToggle() {
   );
 }
 
-export function SiteHeader({ onOpenRacers }: { onOpenRacers?: () => void }) {
+export const SiteHeader = React.memo(function SiteHeader({ onOpenRacers }: { onOpenRacers?: () => void }) {
   const router = useRouter();
   const current = normalize(router.pathname || '/');
   return (
@@ -51,12 +51,11 @@ export function SiteHeader({ onOpenRacers }: { onOpenRacers?: () => void }) {
       <header className={onOpenRacers ? 'eco-header site-header site-header-wide' : 'eco-header site-header'}>
         <div className="eco-container eco-header-inner">
           <a href="/" className="eco-lockup" aria-label="AI Drag Racing home">
-            <svg className="eco-mark" viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="2" y="4" width="20" height="2" fill="var(--ink-1)" />
-              <rect x="2" y="11" width="20" height="2" fill="var(--ink-1)" />
-              <rect x="2" y="18" width="20" height="2" fill="var(--ink-1)" />
-              <rect x="13" y="8.5" width="9" height="7" fill="var(--signal)" />
-              <rect x="4" y="9.5" width="5" height="5" fill="var(--ink-0)" />
+            <svg className="eco-mark" viewBox="0 0 42 26" aria-hidden="true">
+              <g transform="translate(10 1) skewX(-22)">
+                <path fill="var(--signal-text)" d="M0 0h6v24H0zM9 0h6v24H9z"/>
+                <path fill="currentColor" d="M18 0h7v8h-7zM25 8h7v8h-7zM18 16h7v8h-7z"/>
+              </g>
             </svg>
             <span className="eco-wordmark">AI Drag Racing</span>
           </a>
@@ -79,12 +78,12 @@ export function SiteHeader({ onOpenRacers }: { onOpenRacers?: () => void }) {
                 type="button"
                 onClick={onOpenRacers}
                 className="eco-btn eco-btn-secondary eco-btn-sm site-racers-button"
-                aria-label="Open racers providers menu"
+                aria-label="Open providers menu"
               >
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M4 6h16M4 12h16M4 18h16" strokeLinecap="round" />
                 </svg>
-                Racers
+                Providers
               </button>
             ) : null}
           </div>
@@ -92,9 +91,9 @@ export function SiteHeader({ onOpenRacers }: { onOpenRacers?: () => void }) {
       </header>
     </>
   );
-}
+});
 
-export function SiteFooter() {
+export const SiteFooter = React.memo(function SiteFooter() {
   const year = new Date().getFullYear();
   return (
     <footer className="eco-footer site-footer">
@@ -146,4 +145,4 @@ export function SiteFooter() {
       </div>
     </footer>
   );
-}
+});

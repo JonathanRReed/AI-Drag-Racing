@@ -49,9 +49,28 @@ async function runDemo() {
   expect(button('Run a demo race').disabled).toBe(false);
 }
 
+it('provides words for blank lane measurements and hides the placeholder dots', async () => {
+  await act(async () => { view = mount(<Home />); });
+  const readings = stage().querySelectorAll('.timing-reading dd');
+  expect(readings).toHaveLength(6);
+  for (const reading of readings) {
+    expect(reading.querySelector('.timing-blank')?.getAttribute('aria-hidden')).toBe('true');
+    expect(reading.querySelector('.sr-only')?.textContent).toBe('No reading');
+  }
+});
+
 it('races current small models, still marked as demo lanes', async () => {
   await act(async () => { view = mount(<Home />); });
   await runDemo();
+  const rows = stage().querySelectorAll('.timing-board li');
+  expect(rows).toHaveLength(4);
+  expect(rows[0].querySelector('dd')?.textContent).toBe('190 ms');
+  expect(rows[0].querySelectorAll('dd')[2].title).toContain('estimated');
+  expect(stage().querySelector('.stage-status')?.textContent).toContain('Simulated demo');
+  expect(stage().querySelector('.race-clock-digits')?.textContent).toBe(
+    rows[3].querySelectorAll('dd')[1].textContent?.replace(' s', '')
+  );
+  expect(view.container.querySelector('details.race-slip')?.hasAttribute('open')).toBe(false);
   const text = view.container.textContent ?? '';
   for (const label of ['qwen-3.8-27b · demo', 'gpt-oss-20b · demo', 'gpt-6-luna · demo', 'claude-haiku-5-5 · demo']) {
     expect(text).toContain(label);

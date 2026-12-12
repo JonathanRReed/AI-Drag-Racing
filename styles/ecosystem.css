@@ -16,27 +16,27 @@
 */
 
 /* ------------------------------------------------------------------ */
-/* Site palette: AI Drag Racing. Timing lime on asphalt.                */
+/* Site palette: AI Drag Racing. Race yellow on navy.                */
 /* ------------------------------------------------------------------ */
 :root {
-  --surface-0: #090b0a;
-  --surface-1: #0d100e;
-  --surface-2: #151a16;
-  --surface-3: #1d231e;
+  --surface-0: #0b1019;
+  --surface-1: #121a27;
+  --surface-2: #1b2636;
+  --surface-3: #253345;
 
-  --ink-0: #f1f4ef;
-  --ink-1: #a4aca4;
-  --ink-2: #8a928a;
-  --ink-3: #7a827a;
+  --ink-0: #f6f8fc;
+  --ink-1: #bdc8d8;
+  --ink-2: #9daec2;
+  --ink-3: #8b9bb0;
 
-  --line-0: rgba(241, 244, 239, 0.1);
-  --line-1: rgba(241, 244, 239, 0.2);
+  --line-0: rgba(206, 226, 255, 0.1);
+  --line-1: rgba(206, 226, 255, 0.2);
 
-  --signal: #c9f74f;
-  --signal-hover: #d8ff6a;
-  --signal-ink: #11150f;
-  --signal-soft: rgba(201, 247, 79, 0.14);
-  --signal-text: #c9f74f;
+  --signal: #ffd23f;
+  --signal-hover: #ffe279;
+  --signal-ink: #141c29;
+  --signal-soft: rgba(255, 210, 63, 0.14);
+  --signal-text: #ffd23f;
 
   --ok: #7fd1a8;
   --ok-soft: rgba(127, 209, 168, 0.16);
@@ -47,35 +47,35 @@
   --info: #78a8bd;
   --info-soft: rgba(120, 168, 189, 0.18);
 
-  --focus: #c9f74f;
+  --focus: #ffd23f;
 
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.28);
   --shadow-2: 0 24px 64px rgba(0, 0, 0, 0.5);
 
-  --theme-color: #090b0a;
+  --theme-color: #0b1019;
   color-scheme: dark;
 }
 
 :root[data-theme="light"],
 html.light {
-  --surface-0: #f2f4ef;
+  --surface-0: #eef2f7;
   --surface-1: #ffffff;
-  --surface-2: #e6eae2;
-  --surface-3: #d9dfd3;
+  --surface-2: #e3e9f1;
+  --surface-3: #d5deea;
 
-  --ink-0: #11150f;
-  --ink-1: #3c433a;
-  --ink-2: #59625a;
-  --ink-3: #5f6862;
+  --ink-0: #141c29;
+  --ink-1: #39495e;
+  --ink-2: #506179;
+  --ink-3: #596780;
 
-  --line-0: rgba(17, 21, 15, 0.12);
-  --line-1: rgba(17, 21, 15, 0.24);
+  --line-0: rgba(20, 36, 60, 0.12);
+  --line-1: rgba(20, 36, 60, 0.24);
 
-  --signal: #b9e12e;
-  --signal-hover: #a8cf22;
-  --signal-ink: #11150f;
-  --signal-soft: rgba(185, 225, 46, 0.18);
-  --signal-text: #3d6600;
+  --signal: #ffce2c;
+  --signal-hover: #ffda5b;
+  --signal-ink: #141c29;
+  --signal-soft: rgba(252, 191, 15, 0.18);
+  --signal-text: #114e83;
 
   --ok: #2f6f4e;
   --ok-soft: rgba(47, 111, 78, 0.14);
@@ -86,12 +86,12 @@ html.light {
   --info: #3f6676;
   --info-soft: rgba(63, 102, 118, 0.14);
 
-  --focus: #3d6600;
+  --focus: #114e83;
 
   --shadow-1: 0 1px 2px rgba(20, 16, 12, 0.12), 0 8px 24px rgba(20, 16, 12, 0.1);
   --shadow-2: 0 24px 64px rgba(20, 16, 12, 0.18);
 
-  --theme-color: #f2f4ef;
+  --theme-color: #eef2f7;
   color-scheme: light;
 }
 
@@ -136,7 +136,7 @@ html.light {
 
   --container: 1280px;
   --gutter: clamp(1rem, 3vw, 2rem);
-  --header-h: 56px;
+  --header-h: 64px;
   --control-h: 44px;
 }
 
@@ -350,14 +350,17 @@ html.light {
   }
 
   .eco-mark {
-    width: 24px;
+    width: 38px;
     height: 24px;
     flex: none;
   }
 
   .eco-wordmark {
-    font-size: 1.0625rem;
-    font-weight: 600;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-style: italic;
+    font-stretch: 115%;
+    font-weight: 850;
     letter-spacing: -0.01em;
     white-space: nowrap;
   }
