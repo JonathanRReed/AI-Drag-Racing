@@ -1,10 +1,10 @@
-// Use the Person ID published on Jonathan's author profile.
+// Use the Person ID on Jonathan's profile. The tools have their own URLs.
 export const AUTHOR_ID = 'https://jonathanrreed.com/about/#person';
 
 export const AUTHOR_SAME_AS = [
-  'https://jonathanrreed.com/',
   'https://github.com/JonathanRReed',
-  'https://x.com/jonathanrayreed',
+  'https://www.linkedin.com/in/jonathanrreed0/',
+  'https://www.raycast.com/JonathanRReed',
 ];
 
 export const AUTHOR_PERSON = {
@@ -12,7 +12,7 @@ export const AUTHOR_PERSON = {
   '@id': AUTHOR_ID,
   name: 'Jonathan R. Reed',
   alternateName: 'Jonathan Reed',
-  url: 'https://jonathanrreed.com/',
+  url: 'https://jonathanrreed.com/about/',
   sameAs: AUTHOR_SAME_AS,
 } as const;
 

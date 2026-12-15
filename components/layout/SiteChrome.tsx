@@ -134,12 +134,13 @@ export const SiteFooter = React.memo(function SiteFooter() {
             <h2 id="footer-source-heading">Source</h2>
             <ul>
               <li><a href="https://github.com/JonathanRReed/AI-Drag-Racing" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
-              <li><a href="https://jonathanrreed.com/projects/" rel="noopener noreferrer">More projects</a></li>
+              <li><a href="https://jonathanrreed.com/research/#agents">Agent comparison plan</a></li>
+              <li><a href="https://jonathanrreed.com/projects/">More projects</a></li>
             </ul>
           </nav>
         </div>
         <div className="eco-footer-meta">
-          <p>By <a href="https://jonathanrreed.com/" rel="author">Jonathan R. Reed</a>. Your keys stay in this tab and only go to the edge route and the providers you pick. Every race is one live run from your connection.</p>
+          <p>Built by <a href="https://jonathanrreed.com/" rel="author">Jonathan R. Reed</a>. Your keys stay in this tab and only go to the edge route and the providers you pick.</p>
           <p>ai-dragrace.jonathanrreed.com &middot; {year}</p>
         </div>
       </div>

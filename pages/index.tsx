@@ -1277,12 +1277,12 @@ export default function Home() {
               <dd>Time to first token, total response time, tokens per second</dd>
             </div>
             <div>
-              <dt>What a run means</dt>
-              <dd>One live run from your browser, never a global ranking</dd>
+              <dt>Answer quality</dt>
+              <dd>The race does not score accuracy. Check each response against your prompt.</dd>
             </div>
             <div>
               <dt>Sample size</dt>
-              <dd>One run per model, so run it a few times before trusting the order</dd>
+              <dd>One live run per lane. Repeat the prompt to see if the order holds.</dd>
             </div>
             <div>
               <dt>Defaults</dt>
@@ -1306,11 +1306,8 @@ export default function Home() {
                 against one shared browser clock, so it shows what your browser actually saw as text came in.
               </p>
               <p>
-                A single race only shows what happened right then. Your network path, provider load, region, prompt
-                length, reasoning settings, and how much the model decides to write all affect the numbers. One run can
-                easily hit a random spike, so running the same prompt a few times gives you a much better feel for
-                what&apos;s actually slow. Always look at the response next to the clock too, because a model often
-                looks faster just because it wrote half as much.
+                Your network route, provider load and reasoning settings can change the times between runs.
+                A shorter answer can finish first even if it misses part of the question.
               </p>
             </div>
           </details>
