@@ -72,6 +72,19 @@ describe('race receipts', () => {
     expect(store.getItem(RACE_HISTORY_STORAGE_KEY)).toBe('[]');
   });
 
+  it('keeps the valid receipt when cleanup cannot rewrite history', async () => {
+    const store = storage();
+    const now = Date.UTC(2026, 8, 2);
+    const current = await receipt(now);
+    const expired = await receipt(now - RACE_RETENTION_MS);
+    const original = JSON.stringify([expired, current]);
+    store.setItem(RACE_HISTORY_STORAGE_KEY, original);
+    store.setItem = () => { throw new DOMException('Blocked', 'SecurityError'); };
+
+    expect(loadRaceHistory(store, now)).toEqual([current]);
+    expect(store.getItem(RACE_HISTORY_STORAGE_KEY)).toBe(original);
+  });
+
   it('never saves demo races', async () => {
     const store = storage();
     const value = await receipt();
@@ -89,7 +102,7 @@ describe('race receipts', () => {
 
     expect(deleteRaceReceipt(store, second.id, Date.UTC(2026, 8, 2))).toEqual([first]);
     clearRaceHistory(store);
-    expect(loadRaceHistory(store)).toEqual([]);
+    expect(store.getItem(RACE_HISTORY_STORAGE_KEY)).toBeNull();
   });
 });
 
