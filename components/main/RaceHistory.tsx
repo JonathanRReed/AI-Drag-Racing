@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic';
 // Loaded on demand: see ClearHistoryDialog.
 const ClearHistoryDialog = dynamic(() => import('./ClearHistoryDialog'), { ssr: false });
 
-function downloadReceipt(receipt: RaceReceipt) {
+export function downloadReceipt(receipt: RaceReceipt) {
   const blob = new Blob([serializeSanitizedReceipt(receipt)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');

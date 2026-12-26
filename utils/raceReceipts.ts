@@ -181,7 +181,11 @@ export function loadRaceHistory(storage: StorageLike, now = Date.now()): RaceRec
       .slice(0, MAX_LOCAL_RECEIPTS);
 
     if (valid.length !== parsed.length) {
-      storage.setItem(RACE_HISTORY_STORAGE_KEY, JSON.stringify(valid));
+      try {
+        storage.setItem(RACE_HISTORY_STORAGE_KEY, JSON.stringify(valid));
+      } catch {
+        // Keep the valid receipts in memory and retry cleanup on the next read.
+      }
     }
     return valid;
   } catch {

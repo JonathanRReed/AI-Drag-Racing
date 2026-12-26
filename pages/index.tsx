@@ -20,7 +20,7 @@ import type { PaceLane } from '../components/main/LivePaceChart';
 import FinishSummary from '../components/main/FinishSummary';
 import PaceLegend from '../components/main/PaceLegend';
 import ModelIdentifier from '../components/ModelIdentifier';
-import RaceHistory from '../components/main/RaceHistory';
+import RaceHistory, { downloadReceipt } from '../components/main/RaceHistory';
 import RaceClock from '../components/main/RaceClock';
 import { playRaceTone, primeRaceAudio } from '../utils/raceAudio';
 import {
@@ -305,6 +305,7 @@ export default function Home() {
   const [announcement, setAnnouncement] = useState('');
   const [raceView, setRaceView] = useState<'timing' | 'strip' | 'telemetry'>('timing');
   const [experience, setExperience] = useState<RaceExperience>('quick');
+  const [unsavedReceipt, setUnsavedReceipt] = useState<RaceReceipt | null>(null);
   const [history, setHistory] = useState<RaceReceipt[]>([]);
   // Remounts the strip so a new or reset race never inherits the last one's DOM state.
   const [raceEpoch, setRaceEpoch] = useState(0);
@@ -382,6 +383,7 @@ export default function Home() {
     edgeRegionRef.current = null;
     setAnnouncement('');
     setRaceEpoch((epoch) => epoch + 1);
+    setUnsavedReceipt(null);
     setIsDemoRace(false);
     // Charts has no panel without a race, so the next race starts on Responses.
     // Reset removes its own button, so focus moves to the Responses tab.
@@ -505,6 +507,7 @@ export default function Home() {
     receiptLanesRef.current = {};
     edgeRegionRef.current = null;
     setRaceEpoch((epoch) => epoch + 1);
+    setUnsavedReceipt(null);
     setIsDemoRace(false);
     dispatch({ type: 'START_COMPARISON', payload: { providersToTest } });
 
@@ -750,8 +753,12 @@ export default function Home() {
       }),
     });
     if (!isCurrentRace()) return;
-    setHistory(saveRaceReceipt(window.localStorage, receipt));
     dispatch({ type: 'FINISH_COMPARISON' });
+    try {
+      setHistory(saveRaceReceipt(window.localStorage, receipt));
+    } catch {
+      setUnsavedReceipt(receipt);
+    }
   }, [experience, state.apiKeys, state.selectedPairs, state.enabledProviders, state.raceConfig]);
 
   const handleRaceConfigChange = useCallback(
@@ -784,6 +791,7 @@ export default function Home() {
     laneBuffersRef.current = initialBuffers;
     pendingTextRef.current = {};
     setRaceEpoch((epoch) => epoch + 1);
+    setUnsavedReceipt(null);
     setIsDemoRace(true);
     dispatch({ type: 'START_COMPARISON', payload: { providersToTest: pairs, mode: 'drag' } });
 
@@ -1164,6 +1172,15 @@ export default function Home() {
               <FinishSummary results={state.results} mode={state.resultMode} />
             </div>
           </details>
+        )}
+
+        {unsavedReceipt && (
+          <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
+            Could not save this race to local history.
+            <button type="button" className="race-tool-button" onClick={() => downloadReceipt(unsavedReceipt)}>
+              Export JSON
+            </button>
+          </div>
         )}
 
         <div className="race-output">

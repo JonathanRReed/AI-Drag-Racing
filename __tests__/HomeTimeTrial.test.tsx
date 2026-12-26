@@ -81,6 +81,22 @@ afterEach(async () => {
 });
 
 describe('real Home Time Trial deadline', () => {
+  it('finishes and offers an export when history refuses the receipt', async () => {
+    await setup();
+    const fixture = bodyFixture();
+    installBodies(fixture);
+    await start();
+    vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    });
+    await advance(5000);
+    expect(history()).toHaveLength(0);
+    expect(view!.container.querySelector('[role="alert"]')?.textContent).toContain('Export JSON');
+    expect(view!.container.querySelector<HTMLButtonElement>('.race-reset-button')?.disabled).toBe(false);
+    reset();
+    expect(view!.container.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('keeps current-run and stored output leaders aligned after settings change', async () => {
     await setup(['short', 'org/👩\u200d💻']); const early = bodyFixture(); const late = bodyFixture(); installBodies(early, late); await start();
     await advance(1000); await emit(early, { type: 'chunk', content: 'a' });
