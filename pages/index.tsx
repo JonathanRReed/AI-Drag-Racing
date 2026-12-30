@@ -74,6 +74,8 @@ type AppAction =
 
 const INITIAL_PROMPT = 'Write a short story about a robot who discovers music.';
 
+// The tool has no independent ratings or reviews, so it deliberately avoids
+// the WebApplication rich-result type, which Google requires one of them for.
 const HOME_JSON_LD = JSON.stringify({
   "@context": "https://schema.org",
   "@graph": [
@@ -90,22 +92,11 @@ const HOME_JSON_LD = JSON.stringify({
       "publisher": AUTHOR_REF
     },
     {
-      "@type": "WebApplication",
+      "@type": "CreativeWork",
       "@id": "https://ai-dragrace.jonathanrreed.com/#app",
       "name": "AI Drag Racing",
       "url": "https://ai-dragrace.jonathanrreed.com/",
-      "applicationCategory": "DeveloperApplication",
-      "operatingSystem": "Any",
-      "browserRequirements": "Requires JavaScript and your own provider API key, which stays in this browser tab.",
       "isAccessibleForFree": true,
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-      "featureList": [
-        "Time to first token, total time, and tokens per second for one live request per model",
-        "Browser clock and Cloudflare edge clock reported separately",
-        "Multiple models racing from one shared start",
-        "Sanitized local receipts kept in your browser for 30 days, exportable anytime",
-        "Methodology page explaining every clock and what is left out"
-      ],
       "author": AUTHOR_REF,
       "isPartOf": { "@id": "https://ai-dragrace.jonathanrreed.com/#website" }
     },
