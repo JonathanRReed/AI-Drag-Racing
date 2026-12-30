@@ -38,7 +38,8 @@ describe('structured data and social metadata', () => {
     expect(privacy).not.toContain('PrivacyPolicy');
 
     const home = readFileSync(join(repoRoot, 'pages/index.tsx'), 'utf8');
-    expect(home).toContain('"@type": "WebApplication"');
+    expect(home).toContain('"@type": "CreativeWork"');
+    expect(home).not.toMatch(/"@type": "(?:Software|Web|Mobile)Application"/);
     expect(home).not.toContain('aggregateRating');
     expect(home).not.toContain('"review"');
   });
